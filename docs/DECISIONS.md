@@ -32,10 +32,11 @@ Format: **Decision → Options considered → What we chose → Why → Trade-of
 - **Why:** `pdf2image` needs a separate system program (Poppler) installed, which is a common source of "works on my machine" deployment failures. PyMuPDF is a single pip install.
 - **Trade-off:** none that matters here.
 
-### D6. Which AI model
-- **Chose:** Claude Opus 5.5 (`claude-opus-5-5`) for extraction (text and vision) and for the explanation text, using strict structured output (a JSON schema the response must follow). The model name lives in config.
-- **Why:** best available accuracy on reading messy, scanned documents. Cost is roughly a few US cents per invoice, which is small next to the cost of a person's time or a wrong payment.
-- **Trade-off:** slower and pricier than a small model. At high volume, a cheaper model (e.g. Haiku 5.5) could handle clean text PDFs, with Opus reserved for scans or low-confidence cases. That's a config change.
+### D6. Which AI provider and model
+- **Options:** Anthropic Claude (the prompt's suggestion), Google Gemini, OpenAI.
+- **Chose:** **Google Gemini** (the project owner's choice), through the official `google-genai` Python SDK. A Gemini **Flash** model handles extraction (text and vision) and the explanation text, using structured output (a JSON schema the response must follow). The exact model name lives in `config/rules.yaml` (or the `GEMINI_MODEL` environment variable), so it can be switched without code changes.
+- **Why:** Gemini has strong document and image understanding, structured JSON output and a generous free tier, which suits a demo. Flash models are fast, which matters for a live run view, and cheap enough for high invoice volumes.
+- **Trade-off:** a provider dependency. All AI calls go through one small module (`app/pipeline/llm.py`), so changing provider means changing one file. The decision logic never touches the AI, so switching provider can't change how rules are applied.
 
 ### D7. Live updates to the browser
 - **Options:** polling, WebSockets, Server-Sent Events (SSE).

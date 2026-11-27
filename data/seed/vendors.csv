@@ -1,0 +1,10 @@
+vendor_id,legal_name,gstin,city,state,category,status,payment_terms_days,contact_email
+V001,ACME Supplies Private Limited,29AABCA4521M1ZM,Bengaluru,Karnataka,Office stationery,active,30,accounts@acmesupplies.example
+V002,Sharma Electricals & Lighting Private Limited,27AAECS8812K1ZZ,Pune,Maharashtra,Electrical & lighting,active,45,billing@sharmaelectricals.example
+V003,Bluewave IT Solutions LLP,36AAKFB3390R1ZS,Hyderabad,Telangana,IT hardware & software,active,30,ar@bluewaveit.example
+V004,Greenleaf Facility Services Private Limited,29AAFCG6614D1ZP,Bengaluru,Karnataka,Housekeeping services,active,15,finance@greenleaffs.example
+V005,Deccan Packaging Industries Private Limited,33AADCD2207N1ZV,Chennai,Tamil Nadu,Packing materials,active,30,accounts@deccanpack.example
+V006,Nilgiri Office Furniture Private Limited,33AAGCN5109B1Z0,Coimbatore,Tamil Nadu,Office furniture,active,30,sales@nilgirifurniture.example
+V007,Prakash Printing Press,29ABEPP4417Q1Z0,Bengaluru,Karnataka,Printing,active,15,prakashpress@mail.example
+V008,Metro Courier and Logistics Private Limited,29AAECM4471H1Z9,Bengaluru,Karnataka,Courier,active,30,billing@metrocourier.example
+V009,Zenith Catering Services,29AAOFZ1186C1ZS,Bengaluru,Karnataka,Catering,blocked,30,zenithcatering@mail.example

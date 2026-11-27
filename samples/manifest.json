@@ -1,0 +1,176 @@
+[
+  {
+    "id": "01_happy_path",
+    "file": "01_happy_path.pdf",
+    "title": "Happy path: clean invoice, exact PO match",
+    "tests": "Clean text PDF from an approved vendor. PO number present, amounts exactly match PO-2026-1001. The vendor name is written differently ('Acme Supplies Pvt. Ltd.' vs 'ACME Supplies Private Limited') but fuzzy matching handles it.",
+    "expected_decision": "APPROVE",
+    "key_rules": [],
+    "input_type": "text",
+    "vendor_on_invoice": "Acme Supplies Pvt. Ltd.",
+    "invoice_number": "ACME/INV/2026/0934",
+    "po_number": "PO-2026-1001",
+    "total": 53926.0
+  },
+  {
+    "id": "02a_split_po_within_balance",
+    "file": "02a_split_po_within_balance.pdf",
+    "title": "Split PO: 2nd invoice fits remaining balance",
+    "tests": "PO-2026-1002 (Rs 4,13,000) was already billed Rs 2,39,540 by an earlier invoice. This second invoice is for exactly the remaining Rs 1,73,460, so the PO is now fully billed.",
+    "expected_decision": "APPROVE",
+    "key_rules": [],
+    "input_type": "text",
+    "vendor_on_invoice": "SHARMA ELECTRICALS & LIGHTING PVT LTD",
+    "invoice_number": "SE/26-27/0231",
+    "po_number": "PO-2026-1002",
+    "total": 173460.0
+  },
+  {
+    "id": "02b_split_po_over_balance",
+    "file": "02b_split_po_over_balance.pdf",
+    "title": "Split PO: 2nd invoice exceeds remaining balance",
+    "tests": "Same partly-billed PO-2026-1002, but this version adds unplanned wiring work, so it is Rs 47,200 over the remaining balance. Run this BEFORE 02a in a live demo.",
+    "expected_decision": "HOLD",
+    "key_rules": [
+      "within_po_balance"
+    ],
+    "input_type": "text",
+    "vendor_on_invoice": "SHARMA ELECTRICALS & LIGHTING PVT LTD",
+    "invoice_number": "SE/26-27/0232",
+    "po_number": "PO-2026-1002",
+    "total": 220660.0
+  },
+  {
+    "id": "03a_near_match_1_5pct",
+    "file": "03a_near_match_1_5pct.pdf",
+    "title": "Near-match: 1.5% over PO (within tolerance)",
+    "tests": "Vendor added a freight charge not on PO-2026-1003, making the invoice 1.5% (Rs 2,835.54) over the PO. That's under the 2% / Rs 5,000 tolerance, so approve with a note.",
+    "expected_decision": "APPROVE",
+    "key_rules": [
+      "within_po_balance"
+    ],
+    "input_type": "text",
+    "vendor_on_invoice": "BlueWave IT Solutions LLP",
+    "invoice_number": "BW-INV-5702",
+    "po_number": "PO-2026-1003",
+    "total": 191871.54
+  },
+  {
+    "id": "03b_near_match_8pct",
+    "file": "03b_near_match_8pct.pdf",
+    "title": "Near-match: 8% over PO (outside tolerance)",
+    "tests": "Vendor billed the antivirus licences at Rs 1,432 instead of the PO price of Rs 1,200. The invoice is 8% (Rs 13,688) over PO-2026-1004, so it is held.",
+    "expected_decision": "HOLD",
+    "key_rules": [
+      "within_po_balance"
+    ],
+    "input_type": "text",
+    "vendor_on_invoice": "BlueWave IT Solutions LLP",
+    "invoice_number": "BW-INV-5718",
+    "po_number": "PO-2026-1004",
+    "total": 184788.0
+  },
+  {
+    "id": "04_disguised_duplicate",
+    "file": "04_disguised_duplicate.pdf",
+    "title": "Disguised duplicate of an already-booked invoice",
+    "tests": "Same invoice as DPI/2026/0042 (already in the ledger), re-sent with the number written as 'DPI-2026-42', the date as '14.10.2026' and a different layout. The amount even fits the PO's remaining balance, so only the duplicate check catches it.",
+    "expected_decision": "REJECT",
+    "key_rules": [
+      "invoice_number_unique"
+    ],
+    "input_type": "text",
+    "vendor_on_invoice": "Deccan Packaging Industries Pvt. Ltd.",
+    "invoice_number": "DPI-2026-42",
+    "po_number": "PO-2026-1005",
+    "total": 114460.0
+  },
+  {
+    "id": "05a_scanned_no_po_clear",
+    "file": "05a_scanned_no_po_clear.pdf",
+    "title": "Scanned invoice, no PO number: PO inferred confidently",
+    "tests": "Image-only PDF (rotated, noisy scan) with no PO number. The vendor has two open POs, but only PO-2026-1006 fits the amount and items, so it is inferred with high confidence and the invoice is approved. Needs the AI (vision) to read.",
+    "expected_decision": "APPROVE",
+    "key_rules": [
+      "po_identified"
+    ],
+    "input_type": "scanned",
+    "vendor_on_invoice": "Nilgiri Office Furniture Pvt. Ltd.",
+    "invoice_number": "NOF/1147",
+    "po_number": null,
+    "total": 233050.0
+  },
+  {
+    "id": "05b_scanned_no_po_ambiguous",
+    "file": "05b_scanned_no_po_ambiguous.pdf",
+    "title": "Scanned invoice, no PO number: two POs fit equally",
+    "tests": "Image-only PDF with no PO number from the housekeeping vendor, which has two identical open monthly POs (October and November, Rs 1,18,000 each). The system can't tell which one, so confidence is low and it is held with both candidates shown.",
+    "expected_decision": "HOLD",
+    "key_rules": [
+      "po_identified"
+    ],
+    "input_type": "scanned",
+    "vendor_on_invoice": "Greenleaf Facility Services Private Limited",
+    "invoice_number": "GFS/2611",
+    "po_number": null,
+    "total": 118000.0
+  },
+  {
+    "id": "06_unapproved_vendor",
+    "file": "06_unapproved_vendor.pdf",
+    "title": "Vendor not on the approved list",
+    "tests": "Invoice from 'Quickfix Facility Solutions', which is not an approved vendor, quoting a PO number that doesn't exist. Rejected. All other problems are still listed.",
+    "expected_decision": "REJECT",
+    "key_rules": [
+      "vendor_approved"
+    ],
+    "input_type": "text",
+    "vendor_on_invoice": "Quickfix Facility Solutions",
+    "invoice_number": "QFS/118",
+    "po_number": "PO-2026-1099",
+    "total": 33394.0
+  },
+  {
+    "id": "07_missing_fields",
+    "file": "07_missing_fields.pdf",
+    "title": "Missing invoice number and date",
+    "tests": "Otherwise valid invoice against PO-2026-1010, but the vendor left out the invoice number and date. These can't be invented, so it's held and the vendor is asked for a corrected invoice.",
+    "expected_decision": "HOLD",
+    "key_rules": [
+      "required_fields_present"
+    ],
+    "input_type": "text",
+    "vendor_on_invoice": "SHARMA ELECTRICALS & LIGHTING PVT LTD",
+    "invoice_number": null,
+    "po_number": "PO-2026-1010",
+    "total": 23010.0
+  },
+  {
+    "id": "08_tax_inclusive",
+    "file": "08_tax_inclusive.pdf",
+    "title": "GST included in prices (no separate tax lines)",
+    "tests": "Small vendor whose rates already include 18% GST, with no separate tax lines. The totals check uses the tax-inclusive path, and Rs 59,000 matches PO-2026-1011.",
+    "expected_decision": "APPROVE",
+    "key_rules": [],
+    "input_type": "text",
+    "vendor_on_invoice": "Prakash Printing Press",
+    "invoice_number": "PPP/1893",
+    "po_number": "PO-2026-1011",
+    "total": 59000.0
+  },
+  {
+    "id": "09_gstin_mismatch",
+    "file": "09_gstin_mismatch.pdf",
+    "title": "Known vendor name, different GSTIN (possible fraud)",
+    "tests": "The name matches approved vendor Metro Courier, and the amount matches PO-2026-1012, but the GSTIN and bank account differ from the vendor master. This is a classic impersonation / bank-change fraud pattern, so it's held for verification.",
+    "expected_decision": "HOLD",
+    "key_rules": [
+      "gstin_matches_vendor_master"
+    ],
+    "input_type": "text",
+    "vendor_on_invoice": "Metro Courier & Logistics Pvt. Ltd.",
+    "invoice_number": "MCL/26/3310",
+    "po_number": "PO-2026-1012",
+    "total": 28320.0
+  }
+]

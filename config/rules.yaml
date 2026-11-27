@@ -1,0 +1,100 @@
+# =====================================================================
+#  INVOICE PROCESSING RULES: the one place where business rules live
+# =====================================================================
+#  Change a value, save the file, then click "Reload rules" on the
+#  Reference Data page (or restart the app). The app checks this file
+#  when it loads it and refuses invalid values, so a typo can't silently
+#  change behaviour.
+# ---------------------------------------------------------------------
+
+company:                         # us, the buyer
+  name: Kaveri Consumer Goods Pvt. Ltd.
+  gstin: 29AAGCK7781L1ZP         # first 2 digits = state code (29 = Karnataka)
+
+ai:
+  provider: gemini
+  model: gemini-3.5-flash        # overridden by the GEMINI_MODEL env variable
+  request_timeout_seconds: 90
+  ai_explanation: true           # let the AI rephrase the explanation (it can never change the decision)
+  page_image_dpi: 200            # resolution used when sending scanned pages to the AI
+
+demo:
+  # Short pause between stages so a person can follow the Live Run view.
+  # It is NOT counted in "processing time". Set 0 for full speed.
+  stage_pacing_ms: 400
+
+ingest:
+  min_text_chars_per_page: 50    # fewer readable characters than this -> page is treated as a scan
+  max_file_size_mb: 15
+
+extraction:
+  required_fields: [vendor_name, invoice_number, invoice_date, total]
+  low_confidence_threshold: 0.70        # any field below this gets a warning
+  required_field_min_confidence: 0.50   # a REQUIRED field below this -> HOLD
+  ungrounded_confidence_cap: 0.30       # value the AI returned but can't be found in the PDF text -> confidence capped here
+
+validation:
+  rounding_tolerance_inr: 1.00          # sums may differ by up to Rs 1 (rounding)
+  allowed_currencies: [INR]
+  max_invoice_age_days: 180
+  # GST slabs. Post Sept-2025 rationalisation the main slabs are 5/18/40%;
+  # older 12/28% kept so older invoices aren't flagged. Mismatch = warning only.
+  standard_gst_rates_pct: [0, 0.25, 3, 5, 12, 18, 28, 40]
+  gst_rate_tolerance_pct: 0.5
+
+vendor_matching:
+  auto_match_score: 90           # fuzzy name score (0-100) at or above this = same vendor
+  probable_match_score: 75       # between this and auto_match = "probable", warning; below = unknown vendor
+
+po_matching:
+  # An invoice may exceed the PO's remaining balance by the LOWER of these two:
+  tolerance_pct: 2.0
+  tolerance_max_inr: 5000
+  # When the PO number is missing, we infer it. Below this confidence -> HOLD.
+  inference_min_confidence: 0.80
+  inference_weights: {amount: 0.5, items: 0.4, date: 0.1}
+  ambiguity_margin: 0.15         # if the runner-up PO scores within this of the best, confidence is reduced
+
+duplicates:
+  lookalike_window_days: 30      # same vendor + same amount within this many days = possible duplicate
+  lookalike_amount_tolerance_inr: 1.00
+
+# ---------------------------------------------------------------------
+#  What happens when a rule FAILS:  REJECT | HOLD | WARN
+#    REJECT -> invoice is rejected
+#    HOLD   -> invoice goes to a person for review
+#    WARN   -> shown as a note, does not block approval
+#  Decision = REJECT if any REJECT rule failed, else HOLD if any HOLD
+#  rule failed, else APPROVE.
+# ---------------------------------------------------------------------
+severity:
+  # 1 Ingest
+  file_readable: HOLD
+  # 2 Extract
+  extraction_succeeded: HOLD
+  required_fields_confident: HOLD
+  all_fields_confident: WARN
+  values_found_in_document: WARN
+  # 3 Validate
+  required_fields_present: HOLD
+  line_math: WARN
+  lines_sum_to_subtotal: HOLD
+  totals_add_up: HOLD
+  gst_rate_standard: WARN
+  invoice_date_valid: HOLD
+  gstin_format_valid: WARN
+  currency_allowed: HOLD
+  # 4 Vendor
+  vendor_approved: REJECT
+  vendor_match_certain: WARN
+  vendor_active: REJECT
+  gstin_matches_vendor_master: HOLD
+  # 5 PO
+  po_identified: HOLD
+  po_belongs_to_vendor: HOLD
+  po_open: HOLD
+  within_po_balance: HOLD
+  # 6 Duplicates
+  not_exact_file_duplicate: REJECT
+  invoice_number_unique: REJECT
+  no_lookalike_invoice: HOLD

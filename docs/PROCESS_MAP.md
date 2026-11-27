@@ -17,8 +17,8 @@ flowchart TD
     IN([Invoice PDF<br/>uploaded or picked from samples]) --> S1
 
     S1["1 · INGEST<br/>Save file, fingerprint it,<br/>text PDF or scanned image?"]
-    S1 -->|text PDF| S2T["2 · EXTRACT (text)<br/>pdfplumber pulls the text →<br/>Claude maps it to fields"]
-    S1 -->|scanned image| S2V["2 · EXTRACT (vision)<br/>Pages → images →<br/>Claude vision reads fields"]
+    S1 -->|text PDF| S2T["2 · EXTRACT (text)<br/>pdfplumber pulls the text →<br/>Gemini maps it to fields"]
+    S1 -->|scanned image| S2V["2 · EXTRACT (vision)<br/>Pages → images →<br/>Gemini vision reads fields"]
     S1 -->|unreadable / not a PDF| HOLD
 
     S2T --> G["Grounding check<br/>every number & ID must appear<br/>in the source text, or it is flagged"]
@@ -71,11 +71,11 @@ Each stage ends as **Passed** (green), **Warning** (amber: worth noting, does no
 ### 2 · Extract
 - **Input:** the PDF's text (text PDFs) or page images (scanned PDFs).
 - **What happens:**
-  - *Text PDF:* `pdfplumber` pulls out the raw text. Claude turns that text into a fixed set of fields (listed below). The output must follow a strict JSON shape, so it can't ramble or add extra fields.
-  - *Scanned PDF:* each page becomes an image, and Claude's vision reads the same fields from the picture.
+  - *Text PDF:* `pdfplumber` pulls out the raw text. Gemini turns that text into a fixed set of fields (listed below). The output must follow a strict JSON shape, so it can't ramble or add extra fields.
+  - *Scanned PDF:* each page becomes an image, and Gemini's vision reads the same fields from the picture.
   - Every field comes back with a **confidence score (0–1)** and the **snippet of text it came from**.
-  - **Missing means missing.** If a field isn't on the invoice, it comes back empty and flagged. Claude is told explicitly never to guess or fill gaps.
-- **Grounding check (text PDFs only):** for every number and ID Claude returns (invoice no., PO no., GSTIN, amounts), the code checks that it really appears in the PDF's text. If it doesn't, confidence is cut and the field is flagged. This is the safety net against the AI misreading or inventing a value.
+  - **Missing means missing.** If a field isn't on the invoice, it comes back empty and flagged. Gemini is told explicitly never to guess or fill gaps.
+- **Grounding check (text PDFs only):** for every number and ID Gemini returns (invoice no., PO no., GSTIN, amounts), the code checks that it really appears in the PDF's text. If it doesn't, confidence is cut and the field is flagged. This is the safety net against the AI misreading or inventing a value.
 - **Fields extracted:** vendor name, vendor GSTIN (tax ID), invoice number, invoice date, PO number, currency, line items (description, qty, unit price, amount), subtotal, tax (CGST / SGST / IGST, or a single GST line), whether prices are tax-inclusive, and total.
 - **Fallback:** if the AI service is down or no API key is set, text PDFs go through a simpler rule-based reader (pattern matching), clearly marked "offline mode, lower confidence". Scanned PDFs can't be read without the AI, so they go to **HOLD**.
 
@@ -124,7 +124,7 @@ Compared against the invoice ledger (seeded history + every invoice this system 
 | Check | Rule | Result |
 |---|---|---|
 | Exact same file | same fingerprint as a previously processed file | REJECT |
-| Same invoice number | same vendor + same invoice number *after normalising* (`INV/2026/042`, `INV-2026-42` and `inv2026042` all become the same key: remove symbols, drop leading zeros in number groups) | REJECT |
+| Same invoice number | same vendor + same invoice number *after normalising* (`INV/2026/042`, `INV-2026-42` and `inv 2026 0042` all become `INV202642`: split into letter and number groups, drop leading zeros, join) | REJECT |
 | Look-alike | same vendor + same total (±₹1) + invoice dates within 30 days, but a different number | HOLD: "possible duplicate of INV-…, compare before paying" |
 
 ### 7 · Decision (rules, not AI)

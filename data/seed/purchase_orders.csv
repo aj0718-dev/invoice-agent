@@ -1,0 +1,17 @@
+po_number,vendor_id,po_date,description,department,status,subtotal,tax_rate_pct,total
+PO-2026-0901,V001,2026-09-02,Office stationery - Q3 top-up,Admin,closed,26500.00,18,31270.00
+PO-2026-0920,V003,2026-09-10,Laptops for new joiners,IT,closed,250000.00,18,295000.00
+PO-2026-0950,V004,2026-09-01,Housekeeping services - September 2026,Facilities,closed,100000.00,18,118000.00
+PO-2026-0990,V009,2026-08-01,Cafeteria catering - August 2026,HR,cancelled,150000.00,5,157500.00
+PO-2026-1001,V001,2026-11-03,Office stationery - Q4,Admin,open,45700.00,18,53926.00
+PO-2026-1002,V002,2026-10-06,LED lighting retrofit - 2nd floor,Facilities,open,350000.00,18,413000.00
+PO-2026-1003,V003,2026-11-02,Monitors and peripherals - finance team,IT,open,160200.00,18,189036.00
+PO-2026-1004,V003,2026-11-05,Endpoint security and firewall,IT,open,145000.00,18,171100.00
+PO-2026-1005,V005,2026-10-01,Packing materials - Q4 (2 deliveries),Warehouse,open,194000.00,18,228920.00
+PO-2026-1006,V006,2026-10-28,Ergonomic chairs and workstations,Admin,open,197500.00,18,233050.00
+PO-2026-1007,V006,2026-11-06,Conference room furniture,Admin,open,80000.00,18,94400.00
+PO-2026-1008,V004,2026-10-01,Housekeeping services - October 2026,Facilities,open,100000.00,18,118000.00
+PO-2026-1009,V004,2026-11-01,Housekeeping services - November 2026,Facilities,open,100000.00,18,118000.00
+PO-2026-1010,V002,2026-11-08,Extension boards - new workstations,Facilities,open,19500.00,18,23010.00
+PO-2026-1011,V007,2026-11-04,Marketing print collateral,Marketing,open,50000.00,18,59000.00
+PO-2026-1012,V008,2026-11-01,Courier and document delivery - November 2026,Admin,open,24000.00,18,28320.00
