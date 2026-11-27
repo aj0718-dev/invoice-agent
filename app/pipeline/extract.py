@@ -72,8 +72,7 @@ def _normalise(raw: dict) -> dict:
         fields["tax_total"].update(
             value=round(sum(p["value"] for p in tax_parts), 2),
             confidence=min(p["confidence"] for p in tax_parts),
-            source="calculated: " + " + ".join(p["label"] for p in tax_parts),
-            flags=["calculated from the tax lines"])
+            source="calculated: " + " + ".join(p["label"] for p in tax_parts))
         fields["tax_total"]["derived"] = True
     return fields
 

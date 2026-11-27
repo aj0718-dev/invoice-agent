@@ -1,0 +1,210 @@
+import { useEffect, useReducer, useRef, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import {
+  ArrowLeft, Bot, ChevronDown, CircleCheck, CircleX, CirclePause, ClipboardList, Clock, ExternalLink, FileText,
+  Gavel, ScanLine,
+} from 'lucide-react'
+import { api, inr, ms, when } from '../api'
+import { Chip, DECISION_STYLE, RuleRow, Spinner, StatusIcon } from '../components/ui'
+import StageDetails from '../components/StageDetails'
+
+const DEFAULT_STAGES = [
+  ['ingest', 'Ingest', 'Receive the PDF; text or scanned?'],
+  ['extract', 'Extract', 'Read the fields, with confidence scores'],
+  ['validate', 'Validate', 'Does the invoice add up on its own?'],
+  ['vendor', 'Vendor check', 'Is the seller an approved vendor?'],
+  ['po_match', 'PO match', 'Which PO, and how much is left on it?'],
+  ['duplicates', 'Duplicate check', 'Have we booked this already?'],
+  ['decision', 'Decision', 'Rules decide: approve, hold or reject'],
+].map(([key, label, description]) => ({ key, label, description, status: 'pending', logs: [] }))
+
+// Turn the stream of events into the current state of every stage.
+function reducer(state, ev) {
+  if (ev.reset) return { stages: DEFAULT_STAGES.map((s) => ({ ...s, logs: [] })), decision: null, done: false, error: null, processingMs: null }
+  const stages = state.stages.map((s) => ({ ...s }))
+  const st = stages.find((s) => s.key === ev.stage)
+  const p = ev.payload || {}
+  switch (ev.type) {
+    case 'stage_started': if (st) st.status = 'running'; break
+    case 'log': if (st) st.logs = [...st.logs, p.message]; break
+    case 'stage_completed': if (st) Object.assign(st, { status: p.status, summary: p.summary, details: p.details, rules: p.rules, duration: p.duration_ms }); break
+    case 'run_completed': return { ...state, stages, decision: p.decision, processingMs: p.processing_ms, done: true }
+    case 'run_failed': return { ...state, stages, error: p.error, done: true }
+    default: break
+  }
+  return { ...state, stages }
+}
+
+function DecisionCard({ d, processingMs }) {
+  const s = DECISION_STYLE[d.decision]
+  const Icon = { APPROVE: CircleCheck, HOLD: CirclePause, REJECT: CircleX }[d.decision]
+  return (
+    <section className={`fade-in overflow-hidden rounded-xl border-2 bg-white shadow-sm ${s.card}`}>
+      <div className="grid gap-0 md:grid-cols-[230px_1fr]">
+        <div className={`flex flex-col justify-center gap-1 px-6 py-5 text-white ${s.solid}`}>
+          <Icon size={34} strokeWidth={2.2} />
+          <div className="text-2xl font-bold tracking-tight">{d.decision === 'HOLD' ? 'HOLD FOR REVIEW' : d.decision}</div>
+          <div className="text-xs text-white/85">{d.counts?.pass} checks passed · {d.notes?.length || 0} notes · {d.blocking?.length || 0} blocking</div>
+          {processingMs !== null && <div className="text-xs text-white/85">processed in {ms(processingMs)}</div>}
+        </div>
+        <div className="space-y-3 bg-white px-6 py-5">
+          <h2 className={`text-lg font-semibold ${s.text}`}>{d.headline}</h2>
+          <p className="text-sm leading-relaxed text-slate-700">{d.explanation}</p>
+          <p className="flex items-center gap-1.5 text-[11px] text-slate-400">
+            <Gavel size={12} /> Decided by the {d.decided_by}.
+            {d.explanation_source === 'ai' ? <><Bot size={12} className="ml-1" /> Wording by AI from the rule results.</> : ' Explanation from template.'}
+          </p>
+          {d.blocking?.length > 0 && (
+            <div>
+              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Why</h3>
+              <ul className="divide-y divide-slate-100">{d.blocking.map((r) => <RuleRow key={r.rule} r={{ ...r, next_action: null }} />)}</ul>
+            </div>
+          )}
+          {d.next_actions?.length > 0 && (
+            <div className="rounded-lg bg-slate-50 p-3">
+              <h3 className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"><ClipboardList size={13} />Next steps for a person</h3>
+              <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-700">{d.next_actions.map((a, i) => <li key={i}>{a}</li>)}</ol>
+            </div>
+          )}
+          {d.decision === 'APPROVE' && d.notes?.length > 0 && (
+            <div>
+              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Notes (did not block approval)</h3>
+              <ul className="divide-y divide-slate-100">{d.notes.map((r) => <RuleRow key={r.rule} r={r} />)}</ul>
+            </div>
+          )}
+          {d.posted_to_ledger && (
+            <p className="text-xs text-slate-500">✓ Posted to the invoice ledger{d.po_after ? `: ${d.po_after.po_number} now has ${inr(d.po_after.remaining_after)} remaining.` : '.'}</p>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function StageCard({ s, index, last, open, onToggle }) {
+  const active = s.status === 'running'
+  const logs = s.logs || []
+  return (
+    <li className="relative pl-10">
+      {!last && <span className="absolute left-[13px] top-8 h-[calc(100%-16px)] w-px bg-slate-200" />}
+      <span className="absolute left-0 top-2.5 grid h-7 w-7 place-items-center rounded-full bg-white ring-1 ring-slate-200">
+        <StatusIcon status={s.status} size={20} />
+      </span>
+      <div className={`mb-3 rounded-xl border bg-white transition ${active ? 'border-indigo-300 shadow-md shadow-indigo-100' : 'border-slate-200 shadow-sm'}`}>
+        <button onClick={onToggle} disabled={s.status === 'pending'}
+          className="flex w-full items-start gap-3 px-4 py-3 text-left disabled:cursor-default">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-sm font-semibold text-slate-900">{index + 1} · {s.label}</span>
+              <span className="text-xs text-slate-400">{s.description}</span>
+            </div>
+            <p className={`mt-0.5 text-sm ${s.status === 'failed' ? 'text-rose-700' : s.status === 'warning' ? 'text-amber-700' : 'text-slate-600'}`}>
+              {s.summary || (active ? (logs[logs.length - 1] || 'Working…') : s.status === 'pending' ? 'Waiting' : '')}
+            </p>
+          </div>
+          {s.duration !== undefined && <span className="num shrink-0 pt-0.5 text-xs text-slate-400">{ms(s.duration)}</span>}
+          {s.status !== 'pending' && <ChevronDown size={16} className={`mt-0.5 shrink-0 text-slate-400 transition ${open ? 'rotate-180' : ''}`} />}
+        </button>
+        {open && s.status !== 'pending' && (
+          <div className="fade-in space-y-3 border-t border-slate-100 px-4 py-3">
+            {logs.length > 0 && (
+              <div className="rounded-lg bg-slate-900 px-3 py-2 font-mono text-[11.5px] leading-relaxed text-slate-200">
+                {logs.map((l, i) => <div key={i}><span className="text-slate-500">›</span> {l}</div>)}
+                {active && <div className="animate-pulse text-slate-500">…</div>}
+              </div>
+            )}
+            {s.rules?.length > 0 && <ul className="divide-y divide-slate-100">{s.rules.map((r) => <RuleRow key={r.rule} r={r} />)}</ul>}
+            {s.key !== 'decision' ? <StageDetails stageKey={s.key} details={s.details} />
+              : <p className="text-sm text-slate-500">The rules engine combined the results of all {index} stages above. See the decision card at the top for the outcome, reasons and next steps.</p>}
+          </div>
+        )}
+      </div>
+    </li>
+  )
+}
+
+export default function RunView() {
+  const { runId } = useParams()
+  const [state, dispatch] = useReducer(reducer, null, () => reducer(null, { reset: true }))
+  const [run, setRun] = useState(null)
+  const [openKeys, setOpenKeys] = useState({})
+  const touched = useRef({})
+
+  // Live updates: Server-Sent Events. For finished runs the server replays every event instantly.
+  useEffect(() => {
+    dispatch({ reset: true }); setOpenKeys({}); touched.current = {}
+    api(`/api/runs/${runId}`).then(setRun).catch(() => {})
+    const es = new EventSource(`/api/runs/${runId}/events`)
+    es.onmessage = (m) => {
+      const ev = JSON.parse(m.data)
+      dispatch(ev)
+      if (ev.type === 'stage_completed' && ev.stage === 'ingest') api(`/api/runs/${runId}`).then(setRun).catch(() => {})
+      if (ev.type === 'stage_started' && !touched.current[ev.stage]) setOpenKeys((o) => ({ ...o, [ev.stage]: true }))
+      if (ev.type === 'stage_completed' && !touched.current[ev.stage]) {
+        const keep = ev.stage !== 'decision' && (['failed', 'warning'].includes(ev.payload.status) || ev.stage === 'extract')
+        setOpenKeys((o) => ({ ...o, [ev.stage]: keep }))
+      }
+      if (ev.type === 'run_completed' || ev.type === 'run_failed') api(`/api/runs/${runId}`).then(setRun).catch(() => {})
+    }
+    es.addEventListener('end', () => es.close())
+    return () => es.close()
+  }, [runId])
+
+  const toggle = (k) => { touched.current[k] = true; setOpenKeys((o) => ({ ...o, [k]: !o[k] })) }
+  const current = state.stages.find((s) => s.status === 'running')
+  const doneCount = state.stages.filter((s) => !['pending', 'running'].includes(s.status)).length
+  const extract = state.stages.find((s) => s.key === 'extract')?.details
+  const inputType = run?.input_type || state.stages[0].details?.input_type
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <Link to="/" className="mb-1 inline-flex items-center gap-1 text-xs text-slate-500 hover:text-indigo-600"><ArrowLeft size={13} />New run</Link>
+          <h1 className="flex items-center gap-2 truncate text-lg font-semibold text-slate-900">
+            <FileText size={18} className="shrink-0 text-slate-400" />{run?.file_name || 'Loading…'}
+          </h1>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            <span>Run <code>{runId}</code></span>
+            {run?.created_at && <span className="flex items-center gap-1"><Clock size={12} />{when(run.created_at)}</span>}
+            {inputType && (inputType === 'scanned' ? <Chip tone="sky"><ScanLine size={11} />Scanned</Chip> : <Chip><FileText size={11} />Text PDF</Chip>)}
+            {extract?.method && <Chip tone={extract.method === 'offline_rules' ? 'amber' : 'indigo'}>{extract.method_label}</Chip>}
+          </div>
+        </div>
+        {run && <a href={`/api/runs/${runId}/file`} target="_blank" rel="noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+          <ExternalLink size={14} />Open original PDF</a>}
+      </div>
+
+      {state.decision ? <DecisionCard d={state.decision} processingMs={state.processingMs} /> : (
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 px-5 py-4">
+          {state.error ? <p className="text-sm text-rose-700">Processing error: {state.error}</p>
+            : <Spinner label={current ? `Running stage ${state.stages.indexOf(current) + 1} of 7: ${current.label}…`
+              : doneCount ? `Processing… ${doneCount} of 7 stages done` : 'Starting…'} />}
+        </div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        <ol className="lg:col-span-7">
+          {state.stages.map((s, i) => (
+            <StageCard key={s.key} s={s} index={i} last={i === state.stages.length - 1}
+              open={!!openKeys[s.key]} onToggle={() => toggle(s.key)} />
+          ))}
+        </ol>
+        <aside className="lg:col-span-5">
+          <div className="sticky top-20 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+            <div className="mb-2 flex items-center justify-between px-1">
+              <h2 className="text-sm font-semibold text-slate-800">Original document</h2>
+              {run?.page_count && <span className="text-xs text-slate-400">{run.page_count} page(s)</span>}
+            </div>
+            <div className="max-h-[calc(100vh-9rem)] space-y-3 overflow-y-auto rounded-lg bg-slate-100 p-2">
+              {run?.previews?.length ? run.previews.map((src) => (
+                <img key={src} src={src} alt="Invoice page" className="w-full rounded border border-slate-200 bg-white shadow-sm" />
+              )) : <div className="grid h-64 place-items-center text-sm text-slate-400">Preview appears after ingest</div>}
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  )
+}

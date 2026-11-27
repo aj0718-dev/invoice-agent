@@ -42,6 +42,14 @@ HEADLINE = {
     "not_exact_file_duplicate": "this exact file was already processed",
     "invoice_number_unique": "duplicate of an invoice already booked",
     "no_lookalike_invoice": "possible duplicate invoice",
+    # notes (WARN)
+    "all_fields_confident": "some fields read with lower confidence",
+    "values_found_in_document": "some values not found word-for-word in the PDF",
+    "line_math": "a line doesn't multiply out",
+    "gst_rate_standard": "unusual GST rate or type",
+    "gstin_format_valid": "GSTIN format problem",
+    "vendor_match_certain": "vendor match not certain",
+    "currency_allowed": "currency assumed",
 }
 LABEL = {"APPROVE": "Approved", "HOLD": "Held for review", "REJECT": "Rejected"}
 
@@ -53,14 +61,18 @@ def _template(decision: str, ctx: RunContext, blocking: list, notes: list) -> st
     po = ctx.po["po_number"] if ctx.po else None
     if decision == "APPROVE":
         txt = (f"Approved. Invoice {inv} from {vendor} for {total} "
-               + (f"matches {po}" + (" (PO inferred)" if ctx.po.get("method") == "inferred" else "") if po else "")
-               + f" and passed every blocking check.")
+               + (f"matches {po}" + (" (PO inferred, no PO number on the invoice)"
+                                     if ctx.po.get("method") == "inferred" else "") + " and " if po else "")
+               + "passed every blocking check.")
         if notes:
-            txt += " Notes: " + " ".join(n.detail for n in notes)
+            txt += f" {len(notes)} note{'s' if len(notes) > 1 else ''} for the file: " + \
+                   "; ".join(HEADLINE.get(n.rule, n.title.lower()) for n in notes) + "."
         return txt
     head = "Rejected" if decision == "REJECT" else "Held for review"
-    reasons = " ".join(r.detail for r in blocking)
-    return f"{head}. Invoice {inv} from {vendor} for {total}: {reasons}"
+    reasons = "; ".join(HEADLINE.get(r.rule, r.title.lower()) for r in blocking)
+    n = len(blocking)
+    return (f"{head}. Invoice {inv} from {vendor} for {total} has {n} problem{'s' if n > 1 else ''} "
+            f"that need{'s' if n == 1 else ''} a person: {reasons}. Details and next steps are below.")
 
 
 def run(ctx: RunContext) -> StageOutput:

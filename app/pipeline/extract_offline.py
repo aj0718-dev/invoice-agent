@@ -149,5 +149,5 @@ def extract(page_texts: list[str]) -> dict:
         if pending and items:
             items[-1]["description"] += " " + " ".join(pending)
     out["line_items"] = items
-    out["notes"] = ["Read by the offline rule-based reader (AI not used)."]
+    out["notes"] = []
     return out

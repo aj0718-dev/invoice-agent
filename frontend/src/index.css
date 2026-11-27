@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+}
+
+html { -webkit-font-smoothing: antialiased; }
+body { @apply bg-slate-50 text-slate-800; }
+
+/* tabular numbers everywhere money is shown */
+.num { font-variant-numeric: tabular-nums; }
+
+@keyframes fade-in { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } }
+.fade-in { animation: fade-in .25s ease-out both; }
