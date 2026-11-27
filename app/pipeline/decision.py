@@ -53,6 +53,20 @@ HEADLINE = {
 }
 LABEL = {"APPROVE": "Approved", "HOLD": "Held for review", "REJECT": "Rejected"}
 
+# Phrases for checks that PASSED but are worth noting (outcome "warn").
+NOTE_PHRASE = {
+    "within_po_balance": "slightly over the PO, but within tolerance",
+    "po_identified": "PO inferred (no PO number on the invoice)",
+    "vendor_match_certain": "vendor identified by GSTIN; name written differently",
+    "currency_allowed": "no currency printed; INR assumed",
+}
+
+
+def _note_phrase(r) -> str:
+    if r.outcome == "warn":
+        return NOTE_PHRASE.get(r.rule, r.title.lower())
+    return HEADLINE.get(r.rule, r.title.lower())
+
 
 def _template(decision: str, ctx: RunContext, blocking: list, notes: list) -> str:
     inv = ctx.val("invoice_number") or "(no number)"
@@ -66,13 +80,11 @@ def _template(decision: str, ctx: RunContext, blocking: list, notes: list) -> st
                + "passed every blocking check.")
         if notes:
             txt += f" {len(notes)} note{'s' if len(notes) > 1 else ''} for the file: " + \
-                   "; ".join(HEADLINE.get(n.rule, n.title.lower()) for n in notes) + "."
+                   "; ".join(_note_phrase(n) for n in notes) + "."
         return txt
     head = "Rejected" if decision == "REJECT" else "Held for review"
     reasons = "; ".join(HEADLINE.get(r.rule, r.title.lower()) for r in blocking)
-    n = len(blocking)
-    return (f"{head}. Invoice {inv} from {vendor} for {total} has {n} problem{'s' if n > 1 else ''} "
-            f"that need{'s' if n == 1 else ''} a person: {reasons}. Details and next steps are below.")
+    return f"{head}. Invoice {inv} from {vendor} for {total}: {reasons}. Reasons and next steps are below."
 
 
 def run(ctx: RunContext) -> StageOutput:
@@ -99,7 +111,7 @@ def run(ctx: RunContext) -> StageOutput:
             actions.append(r.next_action)
     if decision == "APPROVE":
         actions = ["Schedule payment per the vendor's payment terms."] + \
-                  [f"Note for the file: {n.title.lower()}." for n in notes if n.outcome == "warn"]
+                  [f"Note for the file: {_note_phrase(n)}." for n in notes if n.outcome == "warn"]
 
     template = _template(decision, ctx, blocking, notes)
     explanation, source = template, "template"
@@ -137,8 +149,12 @@ def run(ctx: RunContext) -> StageOutput:
             if ctx.po:
                 left = round(ctx.po["total"] - db.po_invoiced_amount(conn, ctx.po["po_number"]), 2)
                 posted = {"po_number": ctx.po["po_number"], "remaining_after": left}
-        ctx.log("Posted to the invoice ledger" + (f"; {posted['po_number']} now has {format_inr(posted['remaining_after'])} left"
-                                                  if posted else ""))
+        if posted:
+            left = posted["remaining_after"]
+            posted["summary"] = (f"{posted['po_number']} now has {format_inr(left)} remaining" if left > 1 else
+                                 f"{posted['po_number']} is now fully billed" +
+                                 (f" ({format_inr(-left)} over, within tolerance)" if left < -1 else ""))
+        ctx.log("Posted to the invoice ledger" + (f"; {posted['summary']}" if posted else ""))
 
     counts = {k: sum(1 for r in all_rules if r.outcome == k) for k in ("pass", "warn", "fail", "skipped")}
     ctx.decision = {

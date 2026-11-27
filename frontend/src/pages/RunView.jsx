@@ -44,7 +44,7 @@ function DecisionCard({ d, processingMs }) {
         <div className={`flex flex-col justify-center gap-1 px-6 py-5 text-white ${s.solid}`}>
           <Icon size={34} strokeWidth={2.2} />
           <div className="text-2xl font-bold tracking-tight">{d.decision === 'HOLD' ? 'HOLD FOR REVIEW' : d.decision}</div>
-          <div className="text-xs text-white/85">{d.counts?.pass} checks passed · {d.notes?.length || 0} notes · {d.blocking?.length || 0} blocking</div>
+          <div className="text-xs text-white/85">{d.counts?.pass} checks passed · {d.notes?.length || 0} note{d.notes?.length === 1 ? '' : 's'} · {d.blocking?.length || 0} blocking</div>
           {processingMs !== null && <div className="text-xs text-white/85">processed in {ms(processingMs)}</div>}
         </div>
         <div className="space-y-3 bg-white px-6 py-5">
@@ -73,7 +73,7 @@ function DecisionCard({ d, processingMs }) {
             </div>
           )}
           {d.posted_to_ledger && (
-            <p className="text-xs text-slate-500">✓ Posted to the invoice ledger{d.po_after ? `: ${d.po_after.po_number} now has ${inr(d.po_after.remaining_after)} remaining.` : '.'}</p>
+            <p className="text-xs text-slate-500">✓ Posted to the invoice ledger{d.po_after?.summary ? `: ${d.po_after.summary}.` : '.'}</p>
           )}
         </div>
       </div>
