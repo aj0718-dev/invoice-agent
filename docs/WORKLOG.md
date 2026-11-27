@@ -30,3 +30,43 @@ A running diary of what was built, why, and how it was checked. Newest entries a
 **Waiting on**
 - Approval of the process map before writing code.
 - An Anthropic API key (needed for AI extraction; nothing is spent until it's provided).
+
+---
+
+## Session 1 (continued) · 2026-11-27 · Building everything that doesn't need the AI key
+
+**Process map approved.** Change of plan: use **Google Gemini** instead of Claude (the project owner's choice). Updated the process map, decision D6 and `.env.example`.
+
+### Chunk 1: Reference data and rules config
+- **What:** wrote the "spreadsheets" as CSV files (9 vendors, 16 POs with line items, 5 past invoices) and `config/rules.yaml` with every threshold and rule severity.
+- **Why:** the checks need something realistic to compare against, and the brief asks for rules in one place.
+- **Tested:** a script checked that every PO's lines add up to its subtotal and total (all 16 OK). GSTINs were generated with correct check digits.
+- **Files:** `data/seed/*.csv`, `config/rules.yaml`, `app/config.py` (loads and validates the config), `app/db.py`, `app/normalize.py`.
+
+### Chunk 2: Sample invoices
+- **What:** `scripts/generate_samples.py` creates 12 invoices in 4 different layouts. Two are turned into realistic scans (tilted, grainy, image-only). `samples/manifest.json` holds each one's expected decision.
+- **Tested:** rendered them and looked at them. They look like real Indian tax invoices. `pdfplumber` reads the text ones correctly; the scans have no text at all (as intended).
+- **Problem fixed:** a "Proprietor" signature line had been used on company invoices. Corrected and regenerated.
+
+### Chunk 3: The 7-stage pipeline
+- **What:** one file per stage in `app/pipeline/`, plus `runner.py` (runs them in order and records every event) and `llm.py` (the only file that calls Gemini). Also an offline pattern-matching reader as a fallback when there's no AI key.
+- **Tested:** ran all 12 samples. The 10 text samples got the expected decision with the offline reader. The 2 scanned ones correctly went to HOLD ("needs the AI reader").
+- **Problems fixed:**
+  - The offline reader cut names like "SHARMA   ELECTRICALS" (the PDF letter-spaces big headings). Changed it to read the whole first line.
+  - The grounding check then failed to find that name in the text for the same reason. It now ignores extra spaces when comparing names.
+  - "Prices include GST?" showed a confusing low-confidence "No" when the invoice simply didn't say. It's now "not stated".
+
+### Chunk 4: Automated tests
+- **What:** `tests/test_samples.py` (every sample → expected decision and reason, a split-billing sequence, ledger untouched by HOLD/REJECT, non-PDF upload) and `tests/test_rules.py` (normalisation, fuzzy names, money/date parsing, GSTIN, config validation).
+- **Result:** **23 passed, 2 skipped** (the scanned samples, until the AI key is added).
+
+### Chunk 5: Web server and UI
+- **What:** FastAPI API with a live Server-Sent-Events stream (`app/main.py`), and a React UI with New Run, Live Run, Dashboard and Reference Data pages.
+- **Tested:** API smoke test (start run, stream events, stats, upload, reference data, path-traversal attempt blocked). Then drove the real UI in a headless browser (Playwright + Edge): ran the happy path and 02b and looked at screenshots of every page.
+- **Problems fixed:** the progress banner said "Starting…" in the gaps between stages; the decision text repeated the detail shown right below it; "calculated" tax was styled like a warning; the Decision stage panel opened empty. All fixed.
+
+### Chunk 6: Deployment files and docs
+- `requirements.txt`, `Dockerfile` (builds the UI, serves everything from one container), `.gitattributes`.
+- Docs: `README.md`, `test_cases.md`, `docs/HOW_IT_WORKS.md`, `docs/DEMO_SCRIPT.md`, `docs/LIMITATIONS_AND_NEXT_STEPS.md`, and new entries in DECISIONS (D9–D19) and ASSUMPTIONS (A13–A19).
+
+**Waiting on:** the Gemini API key, to (1) confirm the exact model name, (2) verify AI extraction on all text samples and vision on the two scans, and (3) check the AI-written explanations. Then deployment (needs an account, so I'll ask first).

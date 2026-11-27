@@ -49,4 +49,60 @@ Format: **Decision → Options considered → What we chose → Why → Trade-of
 - **Why:** a reviewer wants to see *every* problem with an invoice at once, not discover them one re-run at a time.
 - **Trade-off:** slightly more work per invoice, which is negligible.
 
-*(More decisions will be added as the build proceeds: fuzzy-matching details, PO-inference scoring, duplicate normalisation, hosting.)*
+### D9. How vendor fuzzy matching works
+- **Options:** exact name match; fuzzy match on raw names; clean names first and then fuzzy match, with the GSTIN as a tie-breaker.
+- **Chose:** clean, then fuzzy, then GSTIN. Names are lower-cased, punctuation is removed, short forms are expanded (`pvt` → `private`, `ltd` → `limited`, `&` → `and`), and they're compared with `rapidfuzz`'s *token sort ratio* (word order doesn't matter), scored 0–100. A second comparison ignores legal-form words, so "Prakash Printing Press" still matches "Prakash Printing Press Pvt Ltd". Thresholds: ≥90 match, 75–89 "probable" (warning), <75 unknown (reject).
+- **GSTIN rules:** an exact GSTIN match identifies the vendor even if the name differs. A matching name with a *different* GSTIN → HOLD (possible impersonation).
+- **Why:** real invoices write the same company many ways. The GSTIN is unique and much harder to get accidentally wrong.
+- **Trade-off:** two genuinely different vendors with very similar names could score high. The GSTIN check and the "probable" warning band reduce that risk.
+
+### D10. How the PO is inferred when the invoice has no PO number
+- **Options:** always HOLD; pick the vendor's only/latest PO; score every open PO.
+- **Chose:** score every open PO of the vendor (that still has a balance): **50% amount fit** (how close the invoice total is to the PO's remaining balance or full value; 0 at a 10% difference), **40% item fit** (fuzzy match of invoice line descriptions with PO lines), **10% date fit** (PO raised before the invoice). If the runner-up scores within 0.15 of the best, confidence is reduced, because two POs fitting equally means we don't know. Confidence ≥ 80% → use it (with a note); below → HOLD with the candidates listed.
+- **Why:** amount is the strongest signal, items confirm it, and the date is a sanity check. The ambiguity penalty is what makes the system say "I don't know" instead of guessing (sample 05b).
+- **Trade-off:** the weights are judgement calls, not learned from data. They're in the config, and a review queue would let us tune them from real outcomes.
+
+### D11. How "disguised" duplicate invoice numbers are caught
+- **Chose:** normalise invoice numbers by splitting them into letter and number groups, dropping leading zeros from the number groups, upper-casing, and joining without separators: `DPI/2026/0042` and `DPI-2026-42` both become `DPI202642`. Compared **only within the same vendor**.
+- **Why:** vendors re-send invoices with different separators and zero-padding. Comparing only within one vendor avoids false alarms between companies that happen to use similar numbering.
+- **Trade-off:** `INV-1-0` and `INV-10` would also collide. That's very rare within one vendor, and the cost is a human look, not a lost payment.
+
+### D12. Which failures REJECT vs HOLD
+- **REJECT** only when we're *sure* it must not be paid: vendor not approved or blocked, exact duplicate file, same invoice number already booked.
+- **HOLD** when a person can likely fix it: over the PO balance, PO not found or ambiguous, missing fields, arithmetic errors, GSTIN mismatch, look-alike duplicates.
+- **Why:** a REJECT goes back to the vendor; a HOLD goes to our own team. When in doubt, hold. The costliest mistake is approving something wrong, and the second costliest is rejecting a valid invoice from a real supplier.
+
+### D13. An offline (no-AI) fallback reader
+- **Chose:** a pattern-matching reader for text PDFs, used when no AI key is set or the AI call fails. It's clearly labelled in the UI and gives lower confidence scores.
+- **Why:** a live demo (and a real AP team) shouldn't stop because an external service is down. It also lets the automated tests run without an API key.
+- **Trade-off:** it only understands common label wording. Scanned PDFs still need the AI, so they're held when it's unavailable.
+
+### D14. Approved invoices update the ledger, and a reset button restores it
+- **Chose:** on APPROVE the invoice is written to the invoice ledger, which lowers the PO's remaining balance and makes later duplicate checks see it. "Reset demo data" reloads the seed CSVs.
+- **Why:** this is what makes split billing and duplicate detection work across live runs. Running the happy path twice gives a duplicate on the second run, which is realistic.
+- **Trade-off:** demo order matters (02b before 02a), so it's documented in the demo script.
+
+### D15. A short pause between stages in the live view
+- **Chose:** a configurable 400 ms pause between stages (`demo.stage_pacing_ms`). It's **excluded** from the "processing time" shown.
+- **Why:** the non-AI stages finish in milliseconds, too fast for a person to follow on screen. The pause makes the live view watchable without misrepresenting speed.
+- **Trade-off:** none for correctness. Set it to 0 for full speed.
+
+### D16. One event log drives both the live view and history
+- **Chose:** every stage writes events to a `run_events` table. The live stream (SSE) reads from that table, and opening a past run replays the same events through the same screen.
+- **Why:** one code path for live and history. Nothing is lost if the browser disconnects mid-run, because it reconnects and catches up from the last event.
+- **Trade-off:** the browser gets updates by the server checking the table every 0.2 s, which is fine at this scale.
+
+### D17. One container, one URL
+- **Chose:** the Python server also serves the built React files. One Dockerfile, one deployment, one public link.
+- **Why:** the simplest thing to deploy and demo. No cross-site setup between a separate frontend and backend.
+- **Trade-off:** you can't scale the UI and the API separately. That doesn't matter here.
+
+### D18. Frontend stack
+- **Chose:** React + Vite + Tailwind CSS, in plain JavaScript (not TypeScript).
+- **Why:** the live, stage-by-stage view with expandable panels is easier to build well in React than in a server-rendered page. Plain JS keeps the code readable for a non-engineer.
+- **Trade-off:** no type-checking in the UI code.
+
+### D19. Test data generation
+- **Chose:** a script (`scripts/generate_samples.py`) generates every sample with `reportlab` in four different layouts (different label wording, date formats and tax presentation). Scans are made by rendering to an image, rotating 1–2°, adding noise, specks, uneven lighting and blur, then saving as an image-only PDF. GSTINs have valid check digits.
+- **Why:** realistic variety is what tests extraction. Generating the samples by script makes them reproducible and keeps their numbers consistent with the PO data.
+- **Trade-off:** generated invoices are cleaner than the worst real-world scans (handwriting, stamps, folded paper).
