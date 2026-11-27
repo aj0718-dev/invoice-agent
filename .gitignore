@@ -1,0 +1,33 @@
+# --- Secrets: never commit ---
+.env
+.env.*
+!.env.example
+
+# --- Original case-study brief (private, not for a public repo) ---
+ASA Case Study*.pdf
+Screenshot*.png
+claude_code_prompt_*.md
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# --- Runtime data (recreated from seed files on startup) ---
+backend/data/*.db
+backend/data/*.db-journal
+backend/data/uploads/
+backend/data/cache/
+
+# --- Frontend ---
+frontend/node_modules/
+frontend/dist/
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
