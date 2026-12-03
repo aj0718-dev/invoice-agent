@@ -23,7 +23,7 @@ import time
 from typing import Callable, Optional
 
 import httpx
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from ..config import gemini_api_key, gemini_model, rules
 
@@ -130,7 +130,9 @@ def _stream_once(model: str, body: dict, timeout_s: float) -> tuple[str, dict]:
             for p in cand.get("content", {}).get("parts", []):
                 if "text" in p and not p.get("thought"):
                     chunks.append(p["text"])
-    if finish not in (None, "STOP"):
+    if finish is None:  # stream ended without Google's "finished" marker: the answer may be cut off
+        raise AIError("Gemini's answer ended early (incomplete response)")
+    if finish != "STOP":
         raise AIError(f"Gemini stopped early: {finish}")
     return "".join(chunks), usage
 
@@ -191,9 +193,18 @@ def extract_invoice(*, text: str | None = None, images: list[bytes] | None = Non
         "generationConfig": {"responseMimeType": "application/json",
                              "responseJsonSchema": InvoiceExtraction.model_json_schema()},
     }
-    answer, meta = _call(body, log)
-    data = InvoiceExtraction.model_validate_json(answer).model_dump()  # rejects anything off-schema
-    return data, meta
+    # The answer must match the schema exactly. A malformed/cut-off answer gets one more try.
+    for attempt in (1, 2):
+        answer, meta = _call(body, log)
+        try:
+            data = InvoiceExtraction.model_validate_json(answer).model_dump()
+            if attempt == 2:
+                meta["attempts"] = meta.get("attempts", 1) + 1
+            return data, meta
+        except ValidationError:
+            if attempt == 2:
+                raise
+            (log or (lambda _m: None))("Gemini's answer didn't match the required format; asking again…")
 
 
 # --------------------------------------------------------- explanation --

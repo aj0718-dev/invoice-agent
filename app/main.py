@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import re
 import time
 from contextlib import asynccontextmanager
@@ -44,7 +45,8 @@ def _manifest() -> list[dict]:
 
 @app.api_route("/api/health", methods=["GET", "HEAD"])  # HEAD: uptime checkers
 def health():
-    return {"ok": True, "ai": {"available": llm.available(), "provider": "Google Gemini",
+    return {"ok": True, "version": (os.environ.get("RENDER_GIT_COMMIT") or "local")[:7],
+            "ai": {"available": llm.available(), "provider": "Google Gemini",
                                "model": gemini_model() if llm.available() else None},
             "stages": runner.STAGE_META}
 

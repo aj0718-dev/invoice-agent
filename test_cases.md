@@ -34,4 +34,6 @@ Extra automated checks (in `tests/`):
 | Offline reader (`AI_DISABLED=1`) | 25 passed, 3 skipped (the scanned samples and the AI-wording test need the AI) |
 | With Gemini `gemini-3.5-flash-lite` (2026-12-03) | All 12 samples got their expected decision through the AI, including both scanned invoices read by vision. The first full run failed 2 of 25 (01 and 03a): Gemini returned the currency as "₹" instead of "INR". That was fixed, a regression test added, and both re-ran as APPROVE. |
 
+| **Live site** https://invoice-agent-ai.onrender.com (Render, US region), 2026-12-03 | **12/12 samples got the expected decision.** Text invoices were read by Gemini in ~2 s each, scans in ~4 s. Once (sample 09) Gemini's answer arrived cut off mid-JSON. The format check caught it and the offline reader took over, so the decision was still correct. A malformed answer is now retried once before falling back. |
+
 Timing with Gemini (on a day the service reported "high demand"): ~30–40 s for the AI to read an invoice; all the rule checks together take well under a second. The AI-reworded explanation arrives ~30 s after the decision is shown (see DECISIONS D21).

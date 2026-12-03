@@ -74,6 +74,20 @@ def test_ai_style_output_is_cleaned_up():
     assert fields["tax_total"].get("derived") and missing == []   # calculated, not "invented"
 
 
+def test_cut_off_ai_answer_is_retried(monkeypatch):
+    """Seen live once: Gemini's answer arrived cut off mid-JSON. The reader must ask again, not give up."""
+    from app.pipeline import llm
+    good = llm.InvoiceExtraction(
+        **{k: {"value": None, "confidence": 0} for k in ("vendor_name", "vendor_gstin", "buyer_name", "invoice_number",
+                                                        "invoice_date", "po_number", "currency", "subtotal", "cgst",
+                                                        "sgst", "igst", "tax_total", "total", "prices_include_tax")},
+        line_items=[]).model_dump_json()
+    answers = iter(['{"vendor_name": {"value": "Acme', good])
+    monkeypatch.setattr(llm, "_call", lambda body, log=None: (next(answers), {"model": "fake", "attempts": 1}))
+    data, meta = llm.extract_invoice(text="anything")
+    assert data["line_items"] == [] and meta["attempts"] == 2
+
+
 def test_config_rejects_bad_severity():
     cfg = copy.deepcopy(config.rules())
     cfg["severity"]["vendor_approved"] = "MAYBE"

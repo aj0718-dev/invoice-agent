@@ -108,3 +108,9 @@ A running diary of what was built, why, and how it was checked. Newest entries a
   - Added **Delete run** (removes the PDF, previews and history, and undoes an approval's ledger posting), and "Clear history" now also deletes uploaded files. Preview URLs only accept well-formed run IDs.
   - Server needs to move to a US Render region (DECISIONS D23).
 - **Tests:** 27 passed, 3 skipped (AI-only). New tests cover deletion and clear-history file removal.
+
+### Live verification on the US server · 2026-12-03
+- New Render service in a US region: https://invoice-agent-ai.onrender.com. Gemini works from there: ~2 s per text invoice, ~4 s per scan (vs ~30 s from the laptop earlier in the day).
+- Ran all 12 samples against the live site with a data reset between each: **12/12 correct**.
+- One run (09) got a **cut-off answer** from Gemini (incomplete JSON). The schema check rejected it, the offline reader took over and the decision was still correct (HOLD, GSTIN mismatch). **Fix:** a stream that ends without Google's "finished" marker is treated as incomplete and retried, and an answer that doesn't match the schema gets one more try before falling back. A unit test simulates a cut-off answer.
+- `/api/health` now reports the deployed git commit, to confirm which version is live.
