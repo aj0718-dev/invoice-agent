@@ -20,7 +20,7 @@ An honest list of what this does **not** do yet, and what I'd build next.
 - A HOLD that a person later resolves isn't fed back into the system: there's no review queue yet.
 
 **Platform**
-- No login or user roles. It's a single-tenant demo.
+- No login or user roles. It's a single-tenant demo, and **the live link is public: anyone with it can see the dashboard and uploaded invoices.** Use the sample invoices for demos. If you upload a real one, remove it with **Delete run** or **Dashboard → Clear history** (both delete the PDF from the server).
 - SQLite on free hosting: the database resets on redeploy (it re-seeds automatically), and the app sleeps when idle (~30–60 s cold start).
 - The "buyer" isn't checked: an invoice addressed to a different company would still be processed.
 

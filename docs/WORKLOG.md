@@ -100,3 +100,11 @@ A running diary of what was built, why, and how it was checked. Newest entries a
 - **Problem:** the first Render build failed at `pip install` with *ResolutionImpossible*. `reportlab` 5.1.2 needs Pillow ≥ 13, but `requirements.txt` pinned Pillow 11.2.1, the version on this laptop, where pip had installed both without checking.
 - **Fix:** split the dependencies. `requirements.txt` now holds only what the running app needs (the sample generator, numpy, Pillow-pin and pytest aren't needed on the server). `requirements-dev.txt` adds those for local work.
 - **Tested:** both files resolve in a clean `pip --dry-run`. A brand-new virtual environment with only `requirements.txt` starts the app and processes a sample correctly (04 → REJECT).
+
+### First live test (real Amazon invoice) · 2026-12-03
+- **Result:** correct decision, REJECT, because the seller isn't an approved vendor. But Gemini refused the calls from the server with *"User location is not supported"*, so the offline reader was used, and it read the page title as the vendor name.
+- **Fixes:**
+  - The offline reader now uses "Sold By / Seller / Supplier" labels, skips document titles, and takes the first amount after IGST/CGST/SGST. On the Amazon invoice it now reads seller, GSTIN, invoice no., date, IGST ₹39.51 and total ₹259 correctly.
+  - Added **Delete run** (removes the PDF, previews and history, and undoes an approval's ledger posting), and "Clear history" now also deletes uploaded files. Preview URLs only accept well-formed run IDs.
+  - Server needs to move to a US Render region (DECISIONS D23).
+- **Tests:** 27 passed, 3 skipped (AI-only). New tests cover deletion and clear-history file removal.

@@ -133,3 +133,12 @@ Format: **Decision → Options considered → What we chose → Why → Trade-of
 - **Chose:** **Render free**, deployed from a GitHub repo using a `render.yaml` blueprint. Render asks for `GEMINI_API_KEY` and stores it as a secret.
 - **Why:** $0, the same Dockerfile, and automatic redeploys on every `git push`.
 - **Trade-off:** the free instance sleeps after ~15 minutes idle (about a minute to wake) and has 512 MB RAM, which is plenty for this app. Open the link a few minutes before a demo. The HF deploy script is kept in case PRO is used later.
+
+### D23. Server region matters for the AI, and uploads must be deletable
+- **What happened:** the first live test (a real Amazon invoice) showed Gemini rejecting every call from the server with *"User location is not supported for the API use"*. Gemini checks where the **server** is, and it worked fine from a laptop in India. The app behaved as designed: it fell back to the offline reader, kept the template explanation and still reached the correct decision (REJECT: the vendor isn't approved). The offline reader did take the document title as the vendor name, though.
+- **Chose:**
+  1. Host the service in a **US Render region**, Gemini API's primary supported region.
+  2. Teach the offline reader to use a "Sold By / Seller / Supplier" label and to skip document titles, and to read the first amount after "IGST/CGST/SGST".
+  3. Add **Delete run**, and make "Clear history" also delete uploaded PDFs and previews from the server.
+- **Why:** the live link is public, so anyone with it can see the dashboard. Real invoices can contain names and addresses, so the person demoing must be able to remove them completely.
+- **Trade-off:** there's still no login. That's acceptable for a demo with fake data, and listed in the limitations.

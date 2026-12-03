@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import csv
 import json
+import shutil
 import sqlite3
 import threading
 from contextlib import contextmanager
@@ -139,12 +140,29 @@ def _seed(db: sqlite3.Connection) -> None:
 
 
 def reset_demo_data(clear_runs: bool = False) -> None:
-    """Restore vendors / POs / ledger to the seed files. Optionally wipe run history."""
+    """Restore vendors / POs / ledger to the seed files. Optionally wipe run history,
+    including the uploaded PDFs and page previews stored on disk."""
     init_db(reset_reference=True)
     if clear_runs:
         with write_session() as db:
             db.execute("DELETE FROM run_events")
             db.execute("DELETE FROM runs")
+        for folder in UPLOAD_DIR.iterdir():
+            if folder.is_dir():
+                shutil.rmtree(folder, ignore_errors=True)
+
+
+def delete_run(run_id: str) -> bool:
+    """Remove one run: its history, its uploaded file and previews, and (if it was approved)
+    its ledger posting, so the PO balance goes back to what it was. Returns False if unknown."""
+    with write_session() as db:
+        if not db.execute("SELECT 1 FROM runs WHERE run_id=?", (run_id,)).fetchone():
+            return False
+        db.execute("DELETE FROM run_events WHERE run_id=?", (run_id,))
+        db.execute("DELETE FROM invoice_ledger WHERE run_id=?", (run_id,))
+        db.execute("DELETE FROM runs WHERE run_id=?", (run_id,))
+    shutil.rmtree(UPLOAD_DIR / run_id, ignore_errors=True)
+    return True
 
 
 # ----------------------------------------------------------- read helpers --

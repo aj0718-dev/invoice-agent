@@ -1,8 +1,8 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft, Bot, ChevronDown, CircleCheck, CircleX, CirclePause, ClipboardList, Clock, ExternalLink, FileText,
-  Gavel, LoaderCircle, ScanLine,
+  Gavel, LoaderCircle, ScanLine, Trash2,
 } from 'lucide-react'
 import { api, inr, ms, when } from '../api'
 import { Chip, DECISION_STYLE, RuleRow, Spinner, StatusIcon } from '../components/ui'
@@ -137,6 +137,7 @@ function StageCard({ s, index, last, open, onToggle }) {
 
 export default function RunView() {
   const { runId } = useParams()
+  const navigate = useNavigate()
   const [state, dispatch] = useReducer(reducer, null, () => reducer(null, { reset: true }))
   const [run, setRun] = useState(null)
   const [openKeys, setOpenKeys] = useState({})
@@ -163,6 +164,12 @@ export default function RunView() {
   }, [runId])
 
   const toggle = (k) => { touched.current[k] = true; setOpenKeys((o) => ({ ...o, [k]: !o[k] })) }
+  const deleteRun = async () => {
+    const approved = state.decision?.decision === 'APPROVE'
+    if (!window.confirm(`Delete this run and its uploaded PDF from the server?${approved ? '\n\nIt was approved, so its ledger posting is removed too (the PO balance goes back).' : ''}`)) return
+    await api(`/api/runs/${runId}`, { method: 'DELETE' })
+    navigate('/dashboard')
+  }
   const current = state.stages.find((s) => s.status === 'running')
   const doneCount = state.stages.filter((s) => !['pending', 'running'].includes(s.status)).length
   const extract = state.stages.find((s) => s.key === 'extract')?.details
@@ -183,9 +190,18 @@ export default function RunView() {
             {extract?.method && <Chip tone={extract.method === 'offline_rules' ? 'amber' : 'indigo'}>{extract.method_label}</Chip>}
           </div>
         </div>
-        {run && <a href={`/api/runs/${runId}/file`} target="_blank" rel="noreferrer"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
-          <ExternalLink size={14} />Open original PDF</a>}
+        {run && (
+          <div className="flex items-center gap-2">
+            <a href={`/api/runs/${runId}/file`} target="_blank" rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+              <ExternalLink size={14} />Open original PDF</a>
+            {state.done && (
+              <button onClick={deleteRun} title="Delete this run, its uploaded PDF and previews"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50">
+                <Trash2 size={14} />Delete run</button>
+            )}
+          </div>
+        )}
       </div>
 
       {state.decision ? <DecisionCard d={state.decision} processingMs={state.processingMs} /> : (

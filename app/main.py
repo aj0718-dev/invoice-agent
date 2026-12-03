@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 from contextlib import asynccontextmanager
 
@@ -136,6 +137,19 @@ def get_run(run_id: str):
     return r
 
 
+@app.delete("/api/runs/{run_id}")
+def delete_run(run_id: str):
+    """Delete a run (history + uploaded file + previews; an approval's ledger posting is undone)."""
+    with db.session() as c:
+        r = db.row(c, "SELECT status FROM runs WHERE run_id=?", (run_id,))
+    if not r:
+        raise HTTPException(404, "Run not found")
+    if r["status"] == "running":
+        raise HTTPException(409, "This run is still processing; delete it once it finishes.")
+    db.delete_run(run_id)
+    return {"ok": True}
+
+
 @app.get("/api/runs/{run_id}/events")
 async def run_events(run_id: str, request: Request):
     """Server-Sent Events: replays everything so far, then streams new events live."""
@@ -182,7 +196,7 @@ def run_file(run_id: str):
 
 @app.get("/api/runs/{run_id}/pages/{name}")
 def run_page(run_id: str, name: str):
-    if not name.startswith("page-") or not name.endswith(".png") or "/" in name or "\\" in name:
+    if not re.fullmatch(r"[0-9a-z-]{6,40}", run_id) or not re.fullmatch(r"page-\d{1,3}\.png", name):
         raise HTTPException(400, "Bad page name")
     path = ingest.preview_dir(run_id) / name
     if not path.exists():

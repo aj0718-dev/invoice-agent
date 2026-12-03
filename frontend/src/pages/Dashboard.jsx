@@ -43,7 +43,7 @@ export default function Dashboard() {
   }, [runs, load])
 
   async function reset(clearRuns) {
-    const what = clearRuns ? 'reset the reference data AND delete all run history' : 'reset vendors, POs and the invoice ledger to the original seed data (run history is kept)'
+    const what = clearRuns ? 'reset the reference data AND delete all run history, including uploaded PDFs' : 'reset vendors, POs and the invoice ledger to the original seed data (run history is kept)'
     if (!window.confirm(`This will ${what}. Continue?`)) return
     await api(`/api/admin/reset?clear_runs=${clearRuns}`, { method: 'POST' })
     setMsg(clearRuns ? 'Demo data reset and run history cleared.' : 'Demo data reset: PO balances and ledger restored.')

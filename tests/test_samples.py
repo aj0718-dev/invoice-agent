@@ -92,6 +92,28 @@ def test_ai_rewording_never_changes_the_decision(monkeypatch):
     assert types.index("run_completed") < types.index("explanation")  # decision first, wording second
 
 
+def test_deleting_a_run_removes_its_files_and_undoes_its_approval():
+    from app.config import UPLOAD_DIR
+    with db.session() as c:
+        before = db.po_invoiced_amount(c, "PO-2026-1001")
+    rid = process("01_happy_path.pdf")
+    assert result_of(rid)["decision"]["decision"] == "APPROVE"
+    assert (UPLOAD_DIR / rid).exists()
+    assert db.delete_run(rid)
+    assert not (UPLOAD_DIR / rid).exists()                     # uploaded PDF + previews gone
+    with db.session() as c:
+        assert db.row(c, "SELECT 1 FROM runs WHERE run_id=?", (rid,)) is None
+        assert db.po_invoiced_amount(c, "PO-2026-1001") == before  # PO balance restored
+
+
+def test_clear_history_deletes_uploaded_files():
+    from app.config import UPLOAD_DIR
+    rid = process("06_unapproved_vendor.pdf")
+    assert (UPLOAD_DIR / rid).exists()
+    db.reset_demo_data(clear_runs=True)
+    assert not any(p.is_dir() for p in UPLOAD_DIR.iterdir())
+
+
 def test_not_a_pdf_is_held_not_crashed():
     rid = runner.start_run(b"hello, this is not a pdf", "notes.txt", wait=True)
     d = result_of(rid)["decision"]
