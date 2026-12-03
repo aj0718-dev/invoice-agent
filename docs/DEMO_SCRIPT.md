@@ -42,12 +42,14 @@ This is your script for the 5-minute video and the live interview. The **quoted 
 
 Happy path + 3 edge cases + dashboard. Target times are in brackets. Speak while things run; the app is fast now, so keep your sentences short.
 
-### [0:00–0:25] Intro (on *Process an invoice*)
-> "Accounts-payable clerks open every vendor invoice, find the purchase order, check the numbers and decide whether to pay. I built a process that does that end to end, and you can watch every step. One idea runs through it: **the AI reads, the rules decide.** Gemini reads the PDF and gives each field a confidence score. Then fixed business rules, all in one config file, decide approve, hold or reject. So the decision is consistent and explainable."
+### [0:00–0:30] Intro (on *Process an invoice*)
+> "Hi, Team Zamp! I'm Aditya Jaiswal, and I've chosen **problem statement 1: invoice processing, from PDF to decision**.
+>
+> Accounts-payable clerks open every vendor invoice, find the purchase order, check the numbers and decide whether to pay. I built a process that does that end to end, and you can watch every step. One idea runs through it: **the AI reads, the rules decide.** Gemini reads the PDF and gives each field a confidence score. Then fixed business rules, all in one config file, decide approve, hold or reject. So the decision is consistent and explainable."
 
 Point at the **How it works** card (7 stages), then the two boxes **AI reads / Rules decide**.
 
-### [0:25–1:40] Happy path: sample 01
+### [0:30–1:40] Happy path: sample 01
 Click **Run** on card **01**. The page switches to the live run; watch the progress bar fill.
 > "This is a clean invoice from an approved stationery vendor. First it checks whether the PDF has real text or is a scan: it's text."
 
@@ -97,7 +99,10 @@ Click the **On hold** tab, then a row; come back. Then sidebar → **Rules (conf
 
 ## 4. The live interview (15–20 minutes)
 
-Start with **01**, then let them pick, or follow this order. Each block says what to run, what to open, and the line that lands it.
+Open with the same introduction as the video:
+> "Hi, Team Zamp! I'm Aditya Jaiswal, and I've chosen problem statement 1: invoice processing, from PDF to decision."
+
+Then the one-line idea ("the AI reads, the rules decide") and straight into **01**. After that, let them pick, or follow this order. Each block says what to run, what to open, and the line that lands it.
 
 1. **01 Happy path → APPROVE.** Walk all 7 stages as in the video. Then sidebar → **Purchase orders**: PO-2026-1001 now shows **100% billed**.
    > "The ledger is live: approvals reduce the PO balance, and that's what makes split billing and duplicate detection work across invoices."
