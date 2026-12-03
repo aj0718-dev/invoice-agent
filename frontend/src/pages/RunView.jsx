@@ -25,7 +25,7 @@ function reducer(state, ev) {
   const st = stages.find((s) => s.key === ev.stage)
   const p = ev.payload || {}
   switch (ev.type) {
-    case 'stage_started': if (st) st.status = 'running'; break
+    case 'stage_started': if (st) { st.status = 'running'; st.startedAt = Date.now() } break
     case 'log': if (st) st.logs = [...st.logs, p.message]; break
     case 'stage_completed': if (st) Object.assign(st, { status: p.status, summary: p.summary, details: p.details, rules: p.rules, duration: p.duration_ms }); break
     case 'run_completed': return { ...state, stages, decision: p.decision, processingMs: p.processing_ms, done: true }
@@ -81,6 +81,13 @@ function DecisionCard({ d, processingMs }) {
   )
 }
 
+// Live "12.4 s" counter while a stage runs (the AI call can take a while).
+function Elapsed({ since }) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 200); return () => clearInterval(t) }, [])
+  return <span className="num shrink-0 pt-0.5 text-xs font-medium text-indigo-600">{((now - since) / 1000).toFixed(1)} s</span>
+}
+
 function StageCard({ s, index, last, open, onToggle }) {
   const active = s.status === 'running'
   const logs = s.logs || []
@@ -102,6 +109,7 @@ function StageCard({ s, index, last, open, onToggle }) {
               {s.summary || (active ? (logs[logs.length - 1] || 'Working…') : s.status === 'pending' ? 'Waiting' : '')}
             </p>
           </div>
+          {active && s.startedAt && <Elapsed since={s.startedAt} />}
           {s.duration !== undefined && <span className="num shrink-0 pt-0.5 text-xs text-slate-400">{ms(s.duration)}</span>}
           {s.status !== 'pending' && <ChevronDown size={16} className={`mt-0.5 shrink-0 text-slate-400 transition ${open ? 'rotate-180' : ''}`} />}
         </button>

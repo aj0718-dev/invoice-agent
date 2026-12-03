@@ -43,6 +43,7 @@ function ExtractDetails({ d }) {
         {methodChip}
         {d.meta?.model && <span>model <code>{d.meta.model}</code></span>}
         {d.meta?.seconds && <span>· {d.meta.seconds}s</span>}
+        {d.meta?.attempts > 1 && <span>· {d.meta.attempts} attempts</span>}
         {d.meta?.input_tokens && <span>· {d.meta.input_tokens} in / {d.meta.output_tokens} out tokens</span>}
       </div>
       <Table head={['Field', 'Value', 'Confidence', { label: scanned ? 'In PDF text?' : 'Found in PDF?' }, 'Read from']}

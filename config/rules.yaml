@@ -13,8 +13,11 @@ company:                         # us, the buyer
 
 ai:
   provider: gemini
-  model: gemini-3.5-flash        # overridden by the GEMINI_MODEL env variable
-  request_timeout_seconds: 90
+  model: gemini-3.5-flash-lite   # overridden by the GEMINI_MODEL env variable
+  fallback_models: [gemini-3.1-flash-lite]   # tried if the main model is busy/unavailable
+  thinking_level: minimal        # reading an invoice doesn't need deep reasoning; keeps it fast
+  max_retries: 1                 # retries per model on a dropped connection or "service busy"
+  request_timeout_seconds: 75    # per attempt
   ai_explanation: true           # let the AI rephrase the explanation (it can never change the decision)
   page_image_dpi: 200            # resolution used when sending scanned pages to the AI
 

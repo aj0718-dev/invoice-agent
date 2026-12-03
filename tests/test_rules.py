@@ -48,6 +48,32 @@ def test_gstin_validation():
     assert gstin_problems(None) == ["missing"]
 
 
+def test_currency_symbols_become_inr():
+    from app.pipeline.extract import _currency_code
+    assert _currency_code("₹") == _currency_code("Rs.") == _currency_code("Rupees") == _currency_code("inr") == "INR"
+    assert _currency_code("usd") == "USD"
+
+
+def test_ai_style_output_is_cleaned_up():
+    """Things Gemini actually returned in testing: '₹' as currency, a calculated total tax,
+    double spaces in names, and 'prices include tax: false (0%)'."""
+    from app.pipeline.extract import _ground, _normalise
+    raw = {"vendor_name": {"value": "Acme  Supplies Pvt. Ltd.", "confidence": 1.0},
+           "currency": {"value": "₹", "confidence": 1.0},
+           "subtotal": {"value": 45700, "confidence": 1.0},
+           "cgst": {"value": 4113, "confidence": 1.0}, "sgst": {"value": 4113, "confidence": 1.0},
+           "tax_total": {"value": 8226, "confidence": 1.0},
+           "total": {"value": 53926, "confidence": 1.0},
+           "prices_include_tax": {"value": False, "confidence": 0.0}}
+    fields = _normalise(raw)
+    text = "Acme  Supplies Pvt. Ltd.  Sub Total 45,700.00 CGST 4,113.00 SGST 4,113.00 Grand Total 53,926.00"
+    missing = _ground(fields, [], text, cap=0.3)
+    assert fields["vendor_name"]["value"] == "Acme Supplies Pvt. Ltd."
+    assert fields["currency"]["value"] == "INR"
+    assert fields["prices_include_tax"]["value"] is None
+    assert fields["tax_total"].get("derived") and missing == []   # calculated, not "invented"
+
+
 def test_config_rejects_bad_severity():
     cfg = copy.deepcopy(config.rules())
     cfg["severity"]["vendor_approved"] = "MAYBE"

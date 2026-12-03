@@ -7,6 +7,7 @@
 3. Check the top-right pill says **"AI reader: gemini-…"** (green). If it says "AI off", the scanned samples will be held.
 4. Have a second browser tab on **Reference data → Purchase orders**, to show balances changing.
 5. Zoom the browser to ~90% so the stepper and document preview both fit.
+6. **Know the timing:** the **Extract** stage calls Gemini and takes **~20–35 s** (a seconds counter shows on the stage). Every other stage takes milliseconds. Use that wait to talk; the narration below is written for it.
 
 ---
 
@@ -22,7 +23,8 @@ Show: the **New run** page (the 7 stage chips and the "AI reads / Rules decide" 
 ### 0:30–2:00 · Happy path (01)
 Click **Run** on *01 Happy path*.
 - **Ingest:** "It found real text in the PDF, so it's a text PDF, not a scan."
-- **Extract** (opens automatically): "Every field, its confidence, and this column: *found in PDF*. The code checks that every number the AI returned really appears in the document. That's the guard against the AI inventing a value."
+- **Extract (while the counter runs, ~20–30 s):** "Now Gemini is reading the invoice. It has to return a fixed set of fields, each with a confidence score, and it's told never to fill in something that isn't printed. If Gemini is busy, it retries and then falls back to a second model. If AI is down entirely, a simple offline reader takes over for text PDFs."
+- **Extract result** (opens automatically): "Every field, its confidence, and this column: *found in PDF*. The code checks that every number the AI returned really appears in the document. That's the guard against the AI inventing a value."
 - **Validate:** "Line items add up, subtotal plus GST equals total, the GSTIN check digit is valid, and CGST+SGST is correct because the vendor is in Karnataka like us."
 - **Vendor check:** expand it. "The invoice says 'Acme Supplies Pvt. Ltd.'; our master says 'ACME Supplies Private Limited'. After clean-up they match, and the GSTIN confirms it."
 - **PO match:** "PO-2026-1001, nothing billed yet, and the invoice is exactly the PO amount."

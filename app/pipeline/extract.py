@@ -17,7 +17,7 @@ import re
 import fitz
 from rapidfuzz import fuzz
 
-from ..config import rules
+from ..config import gemini_model, rules
 from ..normalize import clean_gstin, money_renderings, parse_date, parse_money
 from . import extract_offline, llm
 from .base import RunContext, StageOutput, rule
@@ -40,6 +40,14 @@ def _compact(s: str) -> str:
     return re.sub(r"\s+", "", s or "").upper()
 
 
+def _currency_code(raw: str) -> str:
+    """'₹', 'Rs.', 'Rupees', 'inr' -> 'INR'. Other values are upper-cased as-is ('USD')."""
+    s = raw.strip()
+    if "₹" in s or re.fullmatch(r"(?i)(rs\.?|rupees?|inr|indian rupees?)", s):
+        return "INR"
+    return s.upper()
+
+
 def _normalise(raw: dict) -> dict:
     """Clean every field's value into a standard form (numbers, ISO dates, GSTIN...)."""
     fields = {}
@@ -48,7 +56,9 @@ def _normalise(raw: dict) -> dict:
         val = f.get("value")
         flags: list[str] = []
         if isinstance(val, str):
-            val = val.strip() or None
+            val = re.sub(r"\s+", " ", val).strip() or None  # "Acme  Supplies" -> "Acme Supplies"
+        if name == "prices_include_tax" and val is False:
+            val = None  # only meaningful when the invoice SAYS prices include tax; otherwise "not stated"
         if val is not None:
             if name in NUMERIC:
                 val = parse_money(val)
@@ -61,7 +71,7 @@ def _normalise(raw: dict) -> dict:
             elif name == "vendor_gstin":
                 val = clean_gstin(val)
             elif name == "currency":
-                val = str(val).upper()
+                val = _currency_code(str(val))
         conf = float(f.get("confidence") or 0.0) if val is not None else 0.0
         fields[name] = {"label": FIELD_LABELS[name], "value": val, "confidence": round(conf, 2),
                         "source": f.get("source_text"), "grounded": None, "flags": flags}
@@ -83,6 +93,13 @@ def _ground(fields: dict, items: list[dict], text: str, cap: float) -> list[str]
     flat = re.sub(r"\s+", " ", text).lower()  # headings are often letter-spaced: "SHARMA   ELECTRICALS"
     date_values = {d.isoformat() for d in (parse_date(m) for m in DATE_TOKEN.findall(text)) if d}
     missing = []
+    # A total-tax figure that isn't printed but equals the printed CGST+SGST+IGST is a
+    # (harmless) calculation, not an invented number: label it "calculated" instead of flagging it.
+    parts = [fields[k]["value"] for k in ("cgst", "sgst", "igst") if fields[k]["value"] is not None]
+    tt = fields["tax_total"]
+    if tt["value"] is not None and parts and not any(r.upper() in t for r in money_renderings(float(tt["value"]))) \
+            and abs(sum(parts) - tt["value"]) <= 1.0:
+        tt.update(derived=True, source="calculated: CGST + SGST + IGST")
     for name, f in fields.items():
         v = f["value"]
         if v is None or f.get("derived") or name in ("currency", "prices_include_tax"):
@@ -132,9 +149,9 @@ def run(ctx: RunContext) -> StageOutput:
 
     if input_type == "text":
         if ai_ok:
-            ctx.log("Sending the PDF text to the AI to map it into fields…")
+            ctx.log(f"Sending the PDF text to Gemini ({gemini_model()}) to map it into fields…")
             try:
-                raw, meta = llm.extract_invoice(text=text)
+                raw, meta = llm.extract_invoice(text=text, log=ctx.log)
                 method = "ai_text"
             except Exception as e:
                 notes.append(f"AI reader failed ({e.__class__.__name__}: {str(e)[:160]}). Used the offline reader instead.")
@@ -156,8 +173,8 @@ def run(ctx: RunContext) -> StageOutput:
         ctx.log(f"Rendering {ctx.ingest['page_count']} page(s) as images for the AI vision reader…")
         try:
             imgs = _page_images(ctx.file_bytes, cfg["ai"]["page_image_dpi"])
-            ctx.log("Sending page images to the AI vision reader…")
-            raw, meta = llm.extract_invoice(images=imgs)
+            ctx.log(f"Sending page images to Gemini vision ({gemini_model()})…")
+            raw, meta = llm.extract_invoice(images=imgs, log=ctx.log)
             method = "ai_vision"
         except Exception as e:
             ctx.extraction = {"method": None, "fields": {}, "line_items": []}

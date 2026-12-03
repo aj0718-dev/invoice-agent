@@ -128,7 +128,7 @@ def run(ctx: RunContext) -> StageOutput:
             "next_actions": actions,
         }
         try:
-            ai_text = llm.write_explanation(facts)
+            ai_text = llm.write_explanation(facts, log=ctx.log)
             if ai_text:
                 explanation, source = ai_text, "ai"
             else:

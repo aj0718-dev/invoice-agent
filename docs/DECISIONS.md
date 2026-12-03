@@ -34,7 +34,7 @@ Format: **Decision → Options considered → What we chose → Why → Trade-of
 
 ### D6. Which AI provider and model
 - **Options:** Anthropic Claude (the prompt's suggestion), Google Gemini, OpenAI.
-- **Chose:** **Google Gemini** (the project owner's choice), through the official `google-genai` Python SDK. A Gemini **Flash** model handles extraction (text and vision) and the explanation text, using structured output (a JSON schema the response must follow). The exact model name lives in `config/rules.yaml` (or the `GEMINI_MODEL` environment variable), so it can be switched without code changes.
+- **Chose:** **Google Gemini**, specifically **`gemini-3.5-flash-lite`** (the project owner's choice), with `gemini-3.1-flash-lite` as an automatic fallback. It handles extraction (text and vision) and the explanation text, using structured output (a JSON schema the response must follow). The model names live in `config/rules.yaml` (or the `GEMINI_MODEL` environment variable), so they can be switched without code changes. It's called over Gemini's REST API (see D20).
 - **Why:** Gemini has strong document and image understanding, structured JSON output and a generous free tier, which suits a demo. Flash models are fast, which matters for a live run view, and cheap enough for high invoice volumes.
 - **Trade-off:** a provider dependency. All AI calls go through one small module (`app/pipeline/llm.py`), so changing provider means changing one file. The decision logic never touches the AI, so switching provider can't change how rules are applied.
 
@@ -106,3 +106,16 @@ Format: **Decision → Options considered → What we chose → Why → Trade-of
 - **Chose:** a script (`scripts/generate_samples.py`) generates every sample with `reportlab` in four different layouts (different label wording, date formats and tax presentation). Scans are made by rendering to an image, rotating 1–2°, adding noise, specks, uneven lighting and blur, then saving as an image-only PDF. GSTINs have valid check digits.
 - **Why:** realistic variety is what tests extraction. Generating the samples by script makes them reproducible and keeps their numbers consistent with the PO data.
 - **Trade-off:** generated invoices are cleaner than the worst real-world scans (handwriting, stamps, folded paper).
+
+### D20. Calling Gemini over its REST API (not the Python SDK), streamed, with retries and a fallback model
+- **What happened:** with the official `google-genai` SDK (v2.14), simply *importing* it took **~23 seconds** on this machine, and test calls hung for minutes. The same request sent directly to Gemini's REST API answered in under a second. Separately, on the test day the Gemini service was under heavy load: a full extraction took ~28–35 s on every model tried, and `gemini-3.5-flash` returned "503, high demand". One plain request was also dropped mid-wait ("server disconnected").
+- **Options:** keep debugging the SDK; pin an older SDK; call the REST API directly with `httpx`.
+- **Chose:** the REST API via `httpx` (already a dependency), in the single file `app/pipeline/llm.py`. It's the same API and the same structured-output feature (`responseJsonSchema`). On top of that:
+  - **streaming** (`streamGenerateContent`), so long calls keep the connection alive,
+  - **retry** once on a dropped connection or a "busy" status (429/5xx),
+  - then **fall back** to `gemini-3.1-flash-lite`,
+  - `thinkingLevel: minimal`, because reading an invoice doesn't need deep reasoning,
+  - a **leaner schema**: amounts carry no "source text", since the grounding check verifies them against the PDF anyway, which means fewer output tokens and a faster answer,
+  - a live **seconds counter** in the UI while a stage runs, so a slow AI call looks like progress, not a freeze.
+- **Why:** reliability and speed in a live demo matter more than using the SDK. If the AI still fails, text PDFs fall back to the offline reader and scanned PDFs are held. The run never crashes.
+- **Trade-off:** we maintain ~60 lines of HTTP code that the SDK would otherwise hide. The request format is documented and stable.

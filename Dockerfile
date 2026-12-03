@@ -8,14 +8,21 @@ RUN npm run build
 
 # ---- Stage 2: the Python app (serves the API and the built UI) ----
 FROM python:3.12-slim
-WORKDIR /app
-ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+# Hugging Face Spaces runs containers as user 1000, so create it and own the app folder.
+RUN useradd -m -u 1000 user
+ENV HOME=/home/user PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
+    PATH=/home/user/.local/bin:$PATH \
+    RUNTIME_DIR=/home/user/runtime \
+    PORT=7860
+WORKDIR /home/user/app
 COPY requirements.txt .
 RUN pip install -r requirements.txt
-COPY app/ app/
-COPY config/ config/
-COPY data/seed/ data/seed/
-COPY samples/ samples/
-COPY --from=ui /ui/dist frontend/dist
-# Render/Railway set $PORT; default 8000 locally.
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+COPY --chown=user app/ app/
+COPY --chown=user config/ config/
+COPY --chown=user data/seed/ data/seed/
+COPY --chown=user samples/ samples/
+COPY --chown=user --from=ui /ui/dist frontend/dist
+USER user
+EXPOSE 7860
+# Hugging Face uses port 7860; Render/Railway set $PORT themselves.
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT}"]
