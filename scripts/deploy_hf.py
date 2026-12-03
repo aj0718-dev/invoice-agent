@@ -1,5 +1,6 @@
 """
-Deploy to Hugging Face Spaces (Docker) in one command:
+Deploy to Hugging Face Spaces (Docker) in one command.
+Note: Docker Spaces now require a Hugging Face PRO plan; the free option is Render (render.yaml).
 
     python scripts/deploy_hf.py
 
@@ -31,6 +32,19 @@ from huggingface_hub import HfApi
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
+SPACES_HEADER = """---
+title: AP Invoice Agent
+emoji: 🧾
+colorFrom: indigo
+colorTo: blue
+sdk: docker
+app_port: 7860
+pinned: false
+short_description: Invoice PDF to approve/hold/reject, with every step shown
+---
+
+"""
+
 
 def main():
     token, space = os.environ.get("HF_TOKEN"), os.environ.get("HF_SPACE")
@@ -48,6 +62,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
             tar.extractall(tmp, filter="data")
+        readme = Path(tmp) / "README.md"  # Spaces needs this header; kept out of the GitHub README
+        readme.write_text(SPACES_HEADER + readme.read_text(encoding="utf-8"), encoding="utf-8")
         files = sum(1 for p in Path(tmp).rglob("*") if p.is_file())
         print(f"Uploading {files} committed files…")
         # Keep the Space's own .gitattributes (it tells HF how to store binary files like the sample PDFs).

@@ -1,0 +1,14 @@
+# Render blueprint: Render reads this file when you choose "New → Blueprint".
+# One free Docker web service; the Gemini key is entered in Render's dashboard
+# (sync: false = Render asks for it and keeps it secret; it is never in the code).
+services:
+  - type: web
+    name: invoice-agent
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false

@@ -1,14 +1,3 @@
----
-title: AP Invoice Agent
-emoji: 🧾
-colorFrom: indigo
-colorTo: blue
-sdk: docker
-app_port: 7860
-pinned: false
-short_description: Invoice PDF to approve/hold/reject, with every step shown
----
-
 # AP Invoice Agent: invoice PDF → reasoned decision
 
 A working accounts-payable process for the Zamp AI Solutions Analyst case study (PS-1). Upload a vendor invoice PDF (text or scanned) and watch it go through seven stages, live:
@@ -64,15 +53,14 @@ python scripts/generate_samples.py
 
 The `Dockerfile` builds the React UI and serves it together with the API from a single container.
 
-**Hugging Face Spaces (what this project uses):**
-1. In `.env` add `HF_TOKEN=hf_...` (a token with *write* access, from huggingface.co → Settings → Access Tokens) and `HF_SPACE=yourname/invoice-agent`.
-2. Commit your changes, then run `pip install huggingface_hub` (once) and `python scripts/deploy_hf.py`.
+**Render (free, what this project uses):**
+1. Push this repo to GitHub (a private repo is fine).
+2. On [render.com](https://render.com): **New → Blueprint** → connect the repo. Render reads [`render.yaml`](render.yaml) and asks for `GEMINI_API_KEY` (stored as a secret). Click **Apply**.
+3. Wait for the build (~5 min). Your link is `https://<service-name>.onrender.com`. Every `git push` redeploys automatically.
 
-The script creates the Space (Docker) if needed, uploads exactly the committed files, and stores `GEMINI_API_KEY` as a Space **secret**. Hugging Face then builds the container (3–5 min). Re-run the script to redeploy.
+**Hugging Face Spaces** (needs a PRO plan for Docker apps): set `HF_TOKEN` and `HF_SPACE` in `.env`, then run `python scripts/deploy_hf.py`.
 
-**Render / Railway** also work with the same Dockerfile: create a Docker web service from the repo and set `GEMINI_API_KEY`. They set `PORT` automatically.
-
-Notes for free hosting: the app sleeps when idle and takes a minute or two to wake (open the link a few minutes before a demo), and the SQLite database resets on each restart (it re-seeds itself automatically).
+Notes for free hosting: the app sleeps after ~15 minutes idle and takes about a minute to wake (open the link a few minutes before a demo), and the SQLite database resets on each restart (it re-seeds itself automatically).
 
 ## Where things are
 

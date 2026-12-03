@@ -126,3 +126,10 @@ Format: **Decision → Options considered → What we chose → Why → Trade-of
 - **Chose:** the swap. The run completes and the decision card appears as soon as the rules have decided. Then the runner asks Gemini for friendlier wording and sends it as a follow-up `explanation` event, and the card updates ("Wording by AI from the rule results"). If the AI fails, or its answer doesn't repeat the decision, the template text simply stays.
 - **Why:** it roughly halves the time to a decision, and it *shows* the design principle on screen: the decision is final before the AI says a word.
 - **Trade-off:** the explanation text can change a few seconds after the decision appears. The UI labels this clearly while it's happening.
+
+### D22. Hosting: Render (free) instead of Hugging Face Spaces
+- **What happened:** the first choice was Hugging Face Spaces (free, no GitHub needed). When creating the Space, Hugging Face answered "402 Payment Required: hosting Docker Spaces on free CPU requires a PRO subscription". Nothing was created or charged.
+- **Options:** pay for HF PRO (~$9/month); Railway (trial credit, then paid); Render's free tier.
+- **Chose:** **Render free**, deployed from a GitHub repo using a `render.yaml` blueprint. Render asks for `GEMINI_API_KEY` and stores it as a secret.
+- **Why:** $0, the same Dockerfile, and automatic redeploys on every `git push`.
+- **Trade-off:** the free instance sleeps after ~15 minutes idle (about a minute to wake) and has 512 MB RAM, which is plenty for this app. Open the link a few minutes before a demo. The HF deploy script is kept in case PRO is used later.
