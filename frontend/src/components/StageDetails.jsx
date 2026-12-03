@@ -15,8 +15,8 @@ function IngestDetails({ d }) {
       d.input_type && ['Type', d.input_type === 'scanned'
         ? <Chip tone="sky">Scanned image: needs AI vision</Chip> : <Chip tone="emerald">Text PDF: selectable text</Chip>],
       d.readable_chars_per_page && ['Readable characters', `${d.readable_chars_per_page.join(', ')} per page (below ${d.scan_threshold_chars} = scanned)`],
-      d.fingerprint_sha256 && ['Fingerprint (SHA-256)', <code className="text-xs text-slate-500">{d.fingerprint_sha256.slice(0, 24)}…</code>],
-      d.problem && ['Problem', <span className="text-rose-700">{d.problem}</span>],
+      d.fingerprint_sha256 && ['Fingerprint (SHA-256)', <code className="text-xs text-neutral-500">{d.fingerprint_sha256.slice(0, 24)}…</code>],
+      d.problem && ['Problem', <span className="text-reject-ink">{d.problem}</span>],
     ]} />
   )
 }
@@ -33,13 +33,13 @@ function fmtField(name, f) {
 const REQUIRED = ['vendor_name', 'invoice_number', 'invoice_date', 'total']
 
 function ExtractDetails({ d }) {
-  if (!d.fields) return <p className="text-sm text-slate-500">{d.error || 'No data extracted.'}</p>
+  if (!d.fields) return <p className="text-sm text-neutral-500">{d.error || 'No data extracted.'}</p>
   const methodChip = { ai_text: <Chip tone="indigo">AI · text</Chip>, ai_vision: <Chip tone="indigo">AI · vision</Chip>,
     offline_rules: <Chip tone="amber">Offline reader (no AI)</Chip> }[d.method]
   const scanned = d.method === 'ai_vision'
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-neutral-500">
         {methodChip}
         {d.meta?.model && <span>model <code>{d.meta.model}</code></span>}
         {d.meta?.seconds && <span>· {d.meta.seconds}s</span>}
@@ -52,19 +52,19 @@ function ExtractDetails({ d }) {
         rows={Object.entries(d.fields).map(([name, f]) => {
           const val = fmtField(name, f)
           return (
-            <tr key={name} className={f.flags?.length ? 'bg-amber-50/40' : ''}>
-              <td className={`${td} font-medium text-slate-700`}>{f.label}</td>
+            <tr key={name} className={f.flags?.length ? 'bg-hold/10' : ''}>
+              <td className={`${td} font-medium text-neutral-700`}>{f.label}</td>
               <td className={`${td} break-words`}>
-                {val ?? <span className={REQUIRED.includes(name) ? 'font-medium text-rose-600' : 'text-slate-400'}>— not on invoice</span>}
-                {f.flags?.map((fl) => <div key={fl} className="text-[11px] text-amber-700">⚠ {fl}</div>)}
+                {val ?? <span className={REQUIRED.includes(name) ? 'font-medium text-reject' : 'text-neutral-400'}>— not on invoice</span>}
+                {f.flags?.map((fl) => <div key={fl} className="text-[11px] text-hold-ink">⚠ {fl}</div>)}
               </td>
-              <td className={td}>{f.value !== null && f.value !== undefined ? <ConfidenceBar value={f.confidence} /> : <span className="text-slate-300">—</span>}</td>
+              <td className={td}>{f.value !== null && f.value !== undefined ? <ConfidenceBar value={f.confidence} /> : <span className="text-neutral-300">—</span>}</td>
               <td className={td}>
-                {f.grounded === true ? <Check size={15} className="text-emerald-600" />
-                  : f.grounded === false ? <X size={15} className="text-rose-600" />
-                    : <span className="text-xs text-slate-400">{f.derived ? 'calculated' : scanned && f.value != null ? 'n/a (scan)' : '—'}</span>}
+                {f.grounded === true ? <Check size={15} className="text-approve" />
+                  : f.grounded === false ? <X size={15} className="text-reject" />
+                    : <span className="text-xs text-neutral-400">{f.derived ? 'calculated' : scanned && f.value != null ? 'n/a (scan)' : '—'}</span>}
               </td>
-              <td className={`${td} truncate text-xs text-slate-500`} title={f.source || ''}>{f.source || ''}</td>
+              <td className={`${td} truncate text-xs text-neutral-500`} title={f.source || ''}>{f.source || ''}</td>
             </tr>
           )
         })} />
@@ -74,18 +74,18 @@ function ExtractDetails({ d }) {
           rows={d.line_items.map((it, i) => (
             <tr key={i}>
               <td className={td}>{i + 1}</td>
-              <td className={td}>{it.description}{it.grounded === false && <div className="text-[11px] text-amber-700">⚠ amount not found in PDF text</div>}</td>
+              <td className={td}>{it.description}{it.grounded === false && <div className="text-[11px] text-hold-ink">⚠ amount not found in PDF text</div>}</td>
               <td className={tdr}>{it.quantity ?? '—'}</td>
               <td className={tdr}>{inr(it.unit_price)}</td>
               <td className={tdr}>{inr(it.amount)}</td>
               <td className={td}><ConfidenceBar value={it.confidence} /></td>
             </tr>
           ))} />
-      ) : <p className="text-sm text-slate-500">No itemised lines.</p>}
+      ) : <p className="text-sm text-neutral-500">No itemised lines.</p>}
       {d.notes?.length > 0 && (
         <>
           <SectionTitle>Reader notes</SectionTitle>
-          <ul className="list-disc space-y-0.5 pl-5 text-sm text-slate-600">{d.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+          <ul className="list-disc space-y-0.5 pl-5 text-sm text-neutral-600">{d.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
         </>
       )}
     </div>
@@ -112,7 +112,7 @@ function VendorDetails({ d }) {
         ['On the invoice', d.invoice_vendor_name],
         ['Cleaned up as', <code className="text-xs">{d.normalised_name}</code>],
         ['Invoice GSTIN', d.invoice_gstin],
-        m && ['Matched vendor', <span><b>{m.legal_name}</b> <span className="text-slate-500">({m.vendor_id}, {m.category})</span></span>],
+        m && ['Matched vendor', <span><b>{m.legal_name}</b> <span className="text-neutral-500">({m.vendor_id}, {m.category})</span></span>],
         m && ['GSTIN on file', m.gstin],
         m && ['Status', <Chip tone={m.status === 'active' ? 'emerald' : 'rose'}>{m.status}</Chip>],
         m && ['Matched by', m.match_method === 'gstin' ? 'exact GSTIN' : `name similarity ${m.match_score}/100`],
@@ -124,7 +124,7 @@ function VendorDetails({ d }) {
             rows={d.top_candidates.map((v) => (
               <tr key={v.vendor_id}>
                 <td className={td}>{v.legal_name}</td>
-                <td className={`${td} text-xs ${d.invoice_gstin && v.gstin === d.invoice_gstin ? 'font-semibold text-emerald-700' : 'text-slate-500'}`}>{v.gstin}</td>
+                <td className={`${td} text-xs ${d.invoice_gstin && v.gstin === d.invoice_gstin ? 'font-semibold text-approve-ink' : 'text-neutral-500'}`}>{v.gstin}</td>
                 <td className={td}>{v.status}</td>
                 <td className={td}><ConfidenceBar value={v.score / 100} /></td>
               </tr>
@@ -144,17 +144,17 @@ function BalanceBar({ b }) {
   const over = Math.max(0, (b.this_invoice || 0) - Math.max(b.remaining_before, 0))
   return (
     <div className="my-2">
-      <div className="relative flex h-5 overflow-hidden rounded-md bg-slate-100 ring-1 ring-slate-200">
-        <div className="bg-slate-400" style={{ width: w(b.already_invoiced) }} title="Already invoiced" />
-        <div className="bg-indigo-500" style={{ width: w(within) }} title="This invoice" />
-        <div className="bg-rose-500" style={{ width: w(over) }} title="Over the PO" />
-        <div className="absolute inset-y-0 border-r-2 border-slate-800" style={{ left: w(total) }} title="PO value" />
+      <div className="relative flex h-5 overflow-hidden rounded-md bg-neutral-100 ring-1 ring-neutral-200">
+        <div className="bg-neutral-400" style={{ width: w(b.already_invoiced) }} title="Already invoiced" />
+        <div className="bg-neutral-900" style={{ width: w(within) }} title="This invoice" />
+        <div className="bg-reject" style={{ width: w(over) }} title="Over the PO" />
+        <div className="absolute inset-y-0 border-r-2 border-neutral-900" style={{ left: w(total) }} title="PO value" />
       </div>
-      <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-slate-500">
-        <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-slate-400" />already invoiced</span>
-        <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-indigo-500" />this invoice</span>
-        {over > 0 && <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-rose-500" />over the PO</span>}
-        <span className="flex items-center gap-1"><i className="h-3 w-0.5 bg-slate-800" />PO value</span>
+      <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-neutral-500">
+        <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-neutral-400" />already invoiced</span>
+        <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-neutral-900" />this invoice</span>
+        {over > 0 && <span className="flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-reject" />over the PO</span>}
+        <span className="flex items-center gap-1"><i className="h-3 w-0.5 bg-neutral-900" />PO value</span>
       </div>
     </div>
   )
@@ -166,18 +166,18 @@ function PoDetails({ d }) {
   return (
     <div className="space-y-3">
       <KV rows={[
-        ['PO on invoice', d.po_number_on_invoice || <span className="text-slate-400">— none (will try to infer)</span>],
-        d.po && ['Matched PO', <span><b>{d.po.po_number}</b>: {d.po.description} <span className="text-slate-500">({d.po.department}, raised {day(d.po.po_date)})</span></span>],
+        ['PO on invoice', d.po_number_on_invoice || <span className="text-neutral-400">— none (will try to infer)</span>],
+        d.po && ['Matched PO', <span><b>{d.po.po_number}</b>: {d.po.description} <span className="text-neutral-500">({d.po.department}, raised {day(d.po.po_date)})</span></span>],
         d.po && ['PO status', <Chip tone={d.po.status === 'open' ? 'emerald' : 'rose'}>{d.po.status}</Chip>],
       ]} />
       {inf && (
         <>
           <SectionTitle>PO inference: confidence {pct(inf.confidence)} (needs {pct(d.inference_min_confidence)})</SectionTitle>
-          <p className="mb-2 text-xs text-slate-500">Score = 50% amount fit + 40% item fit + 10% date fit. Confidence is reduced when the runner-up scores close to the best.</p>
+          <p className="mb-2 text-xs text-neutral-500">Score = 50% amount fit + 40% item fit + 10% date fit. Confidence is reduced when the runner-up scores close to the best.</p>
           {inf.candidates.length ? (
             <Table head={['PO', 'Description', { label: 'Remaining', right: true }, 'Amount fit', 'Item fit', 'Date', { label: 'Score', right: true }]}
               rows={inf.candidates.map((c, i) => (
-                <tr key={c.po_number} className={i === 0 ? 'bg-indigo-50/50' : ''}>
+                <tr key={c.po_number} className={i === 0 ? 'bg-neutral-50' : ''}>
                   <td className={`${td} font-medium`}>{c.po_number}</td>
                   <td className={`${td} text-xs`}>{c.description}</td>
                   <td className={tdr}>{inr(c.remaining)}</td>
@@ -187,7 +187,7 @@ function PoDetails({ d }) {
                   <td className={tdr}><b>{c.score.toFixed(2)}</b></td>
                 </tr>
               ))} />
-          ) : <p className="text-sm text-slate-500">This vendor has no open POs with a balance left.</p>}
+          ) : <p className="text-sm text-neutral-500">This vendor has no open POs with a balance left.</p>}
         </>
       )}
       {b && (
@@ -197,10 +197,10 @@ function PoDetails({ d }) {
           <KV rows={[
             ['PO value', <span className="num">{inr(b.po_total)}</span>],
             ['Already invoiced', <span className="num">{inr(b.already_invoiced)}{b.previous_invoices?.length > 0 &&
-              <span className="text-slate-500"> ({b.previous_invoices.map((p) => `${p.invoice_number} ${inr(p.total)}`).join('; ')})</span>}</span>],
+              <span className="text-neutral-500"> ({b.previous_invoices.map((p) => `${p.invoice_number} ${inr(p.total)}`).join('; ')})</span>}</span>],
             ['Remaining before', <span className="num font-semibold">{inr(b.remaining_before)}</span>],
             ['This invoice', <span className="num">{inr(b.this_invoice)}</span>],
-            b.over_by !== undefined && ['Over / (under)', <span className={`num font-semibold ${b.over_by > 1 ? 'text-rose-700' : 'text-emerald-700'}`}>
+            b.over_by !== undefined && ['Over / (under)', <span className={`num font-semibold ${b.over_by > 1 ? 'text-reject-ink' : 'text-approve-ink'}`}>
               {b.over_by > 0 ? '+' : ''}{inr(b.over_by)}{b.over_pct !== null && b.over_pct !== undefined && b.over_by > 0 ? ` (${b.over_pct}%)` : ''}</span>],
             b.tolerance_inr !== undefined && ['Tolerance allowed', <span className="num">{inr(b.tolerance_inr)}</span>],
           ]} />
@@ -231,7 +231,7 @@ function DuplicateDetails({ d }) {
       {d.matches?.length > 0 && (
         <Table head={['Booked invoice', 'Normalised', 'Date', { label: 'Total', right: true }, 'Match']}
           rows={d.matches.map((m, i) => (
-            <tr key={i} className="bg-rose-50/40">
+            <tr key={i} className="bg-reject/5">
               <td className={`${td} font-medium`}>{m.invoice_number}</td>
               <td className={td}><code className="text-xs">{m.invoice_number_key}</code></td>
               <td className={td}>{day(m.invoice_date)}</td>
@@ -246,7 +246,7 @@ function DuplicateDetails({ d }) {
 
 export default function StageDetails({ stageKey, details }) {
   if (!details) return null
-  if (details.traceback) return <pre className="overflow-x-auto rounded bg-slate-900 p-3 text-xs text-slate-100">{details.traceback}</pre>
+  if (details.traceback) return <pre className="overflow-x-auto rounded bg-neutral-950 p-3 text-xs text-neutral-100">{details.traceback}</pre>
   switch (stageKey) {
     case 'ingest': return <IngestDetails d={details} />
     case 'extract': return <ExtractDetails d={details} />

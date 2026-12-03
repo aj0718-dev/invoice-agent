@@ -114,3 +114,11 @@ A running diary of what was built, why, and how it was checked. Newest entries a
 - Ran all 12 samples against the live site with a data reset between each: **12/12 correct**.
 - One run (09) got a **cut-off answer** from Gemini (incomplete JSON). The schema check rejected it, the offline reader took over and the decision was still correct (HOLD, GSTIN mismatch). **Fix:** a stream that ends without Google's "finished" marker is treated as incomplete and retried, and an answer that doesn't match the schema gets one more try before falling back. A unit test simulates a cut-off answer.
 - `/api/health` now reports the deployed git commit, to confirm which version is live.
+
+### UI redesign following a published template · 2026-12-03
+- **What:** restyled the whole UI after the **shadcn/ui "dashboard-01"** block (MIT), the official dashboard template of the most widely used React + Tailwind component collection.
+  - Inset sidebar with recent runs and AI status, a breadcrumb header, KPI cards, a chart card, and a data table with tabs, search and pagination.
+  - Geist font and a neutral palette. Decision colours come from the dataviz guide's fixed status palette, always shown with an icon and label.
+  - New: an "Invoices processed" stacked-bar chart with hover tooltips, a 7-segment stage progress bar on the run page, and sidebar links that open each reference table directly.
+- **Why:** the brief grades the UI ("intuitive, well-designed"), and a familiar, modern dashboard pattern reads as a real internal finance tool.
+- **Tested:** built the UI, ran 3 samples (APPROVE, REJECT, scanned HOLD) through the real app with Gemini, and checked screenshots of every page plus the chart tooltip. Backend tests unchanged (28 passed).

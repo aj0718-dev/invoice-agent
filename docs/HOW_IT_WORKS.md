@@ -84,8 +84,13 @@ Any other address returns the React app.
 
 React builds the page out of **components** (functions that return HTML-like markup). Tailwind provides the styling through class names like `text-sm font-semibold`.
 
+The look follows the shadcn/ui "dashboard-01" template (see DECISIONS D24).
+
 | File | Screen |
 |---|---|
+| `App.jsx` | the app shell: left sidebar (navigation, recent runs, AI status), header with breadcrumbs |
+| `components/ui.jsx` | shared building blocks: cards, badges, buttons, tabs, tables, KPI cards |
+| `components/DecisionChart.jsx` | the dashboard's "Invoices processed" chart |
 | `pages/NewRun.jsx` | upload box + sample cards |
 | `pages/RunView.jsx` | Live Run: listens to the event stream, updates the stepper, shows the decision card and PDF preview |
 | `components/StageDetails.jsx` | the expandable detail panel of each stage (fields table, PO balance bar...) |

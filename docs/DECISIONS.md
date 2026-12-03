@@ -142,3 +142,10 @@ Format: **Decision → Options considered → What we chose → Why → Trade-of
   3. Add **Delete run**, and make "Clear history" also delete uploaded PDFs and previews from the server.
 - **Why:** the live link is public, so anyone with it can see the dashboard. Real invoices can contain names and addresses, so the person demoing must be able to remove them completely.
 - **Trade-off:** there's still no login. That's acceptable for a demo with fake data, and listed in the limitations.
+
+### D24. UI follows a published dashboard template (shadcn/ui "dashboard-01")
+- **Options:** keep the hand-made design; adopt a free admin template (TailAdmin React, shadcn/ui blocks, Ant Design Pro).
+- **Chose:** the design language of **shadcn/ui's official "dashboard-01" block** (MIT-licensed). That means an inset collapsible sidebar on a neutral background, a slim header with breadcrumbs, content in a raised white panel, KPI "section cards" with a badge and a two-line footer, a chart card, a data table with filter tabs, search and pagination, the Geist typeface (bundled locally) and a neutral palette with black primary buttons. It's rebuilt in our own React + Tailwind components (`frontend/src/components/ui.jsx`, `App.jsx`) rather than installing shadcn's CLI, which would have meant converting the project to TypeScript and path aliases a day before submission.
+- **Chart:** the dashboard has an "Invoices processed" stacked-bar chart (approve / hold / reject per time slot). It follows the dataviz guide used for this project: fixed status colours that always come with icon + label, 4px rounded bar tops, 2px gaps between stacked segments, hairline grid, one y-axis and a hover tooltip. The time-slot size adapts to the data, so a 10-minute demo still shows several bars.
+- **Why:** it looks like a real, current internal tool, the pattern is familiar to anyone who has used modern SaaS dashboards, and the sidebar adds useful navigation (recent runs, direct links to each reference table, AI status).
+- **Trade-off:** no dark mode yet (the template supports one; not needed for the demo).

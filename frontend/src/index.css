@@ -1,15 +1,31 @@
+/* Visual style follows the shadcn/ui "dashboard-01" block (MIT): neutral palette,
+   inset sidebar layout, Geist typeface, hairline borders and soft shadows. */
 @import "tailwindcss";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
 @theme {
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  /* Decision (status) colours - fixed status palette from the dataviz guide.
+     Always paired with an icon + label, never colour alone. */
+  --color-approve: #0aac23;
+  --color-hold: #fbb315;
+  --color-reject: #dc3c3d;
+  --color-approve-ink: #006c10;   /* text-safe green */
+  --color-hold-ink: #8a5a00;      /* text-safe amber */
+  --color-reject-ink: #b42324;    /* text-safe red */
 }
 
 html { -webkit-font-smoothing: antialiased; }
-body { @apply bg-slate-50 text-slate-800; }
+body { @apply bg-neutral-50 font-sans text-neutral-950; }
 
 /* tabular numbers everywhere money is shown */
 .num { font-variant-numeric: tabular-nums; }
+
+/* KPI cards: the template's subtle top-to-bottom tint */
+.card-tint { background-image: linear-gradient(to top, rgb(23 23 23 / 0.035), #fff); }
 
 @keyframes fade-in { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } }
 .fade-in { animation: fade-in .25s ease-out both; }
