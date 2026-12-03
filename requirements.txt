@@ -1,3 +1,6 @@
+# What the running app needs (this is what the server / Docker image installs).
+# For local development (sample generation, tests, deploy script) use requirements-dev.txt.
+
 # Web server
 fastapi==0.135.1
 uvicorn[standard]==0.42.0
@@ -9,14 +12,7 @@ pydantic==2.12.5
 # PDF reading
 pdfplumber==0.11.7
 PyMuPDF==1.27.2.2
+# Fuzzy matching (vendor names, PO line items)
+rapidfuzz==3.14.5
 # HTTP client: calls the Gemini REST API (see docs/DECISIONS.md D20); also used by tests
 httpx==0.28.1
-# Matching
-rapidfuzz==3.14.5
-# Sample generation (scripts/generate_samples.py)
-reportlab==5.1.2
-numpy==2.3.2
-pillow==11.2.1
-# Tests
-pytest==9.2.0
-

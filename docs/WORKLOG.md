@@ -95,3 +95,8 @@ A running diary of what was built, why, and how it was checked. Newest entries a
 **Tests:** offline 25 passed / 3 skipped (AI-only); with Gemini all 12 samples correct after the currency fix.
 
 **Waiting on:** a Hugging Face access token (write) and the Space name, to deploy.
+
+### Deployment, attempt 1 (Render)
+- **Problem:** the first Render build failed at `pip install` with *ResolutionImpossible*. `reportlab` 5.1.2 needs Pillow ≥ 13, but `requirements.txt` pinned Pillow 11.2.1, the version on this laptop, where pip had installed both without checking.
+- **Fix:** split the dependencies. `requirements.txt` now holds only what the running app needs (the sample generator, numpy, Pillow-pin and pytest aren't needed on the server). `requirements-dev.txt` adds those for local work.
+- **Tested:** both files resolve in a clean `pip --dry-run`. A brand-new virtual environment with only `requirements.txt` starts the app and processes a sample correctly (04 → REJECT).

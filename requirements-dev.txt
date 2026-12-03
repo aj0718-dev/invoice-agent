@@ -1,0 +1,12 @@
+# Local development: everything the app needs, plus the sample generator, tests and deploy tools.
+#   pip install -r requirements-dev.txt
+-r requirements.txt
+
+# Sample invoice generation (scripts/generate_samples.py); reportlab 5.x needs Pillow >= 13
+reportlab==5.1.2
+pillow>=13.0.0
+numpy==2.3.2
+# Tests
+pytest==9.2.0
+# Optional: Hugging Face deploy script (scripts/deploy_hf.py)
+huggingface_hub>=0.34

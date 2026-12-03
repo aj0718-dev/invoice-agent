@@ -17,8 +17,8 @@ The output is **APPROVE**, **HOLD FOR REVIEW** or **REJECT**, with a plain-Engli
 You need Python 3.12+ and Node 20+.
 
 ```bash
-# 1. Python dependencies
-pip install -r requirements.txt
+# 1. Python dependencies (app + sample generator + tests)
+pip install -r requirements-dev.txt
 
 # 2. Your Gemini API key (optional: without it, text PDFs use the offline reader)
 cp .env.example .env        # then edit .env and paste your key
