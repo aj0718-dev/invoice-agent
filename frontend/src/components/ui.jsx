@@ -117,13 +117,15 @@ export function KV({ rows }) {
   )
 }
 
-export function Table({ head, rows, className = '' }) {
+export function Table({ head, rows, className = '', fixed = false }) {
+  // fixed=true: columns get the widths given in head[i].w and never overflow the card
   return (
     <div className={`overflow-x-auto rounded-lg border border-slate-200 ${className}`}>
-      <table className="min-w-full divide-y divide-slate-200 text-sm">
+      <table className={`${fixed ? 'w-full table-fixed' : 'min-w-full'} divide-y divide-slate-200 text-sm`}>
         <thead className="bg-slate-50">
           <tr>{head.map((h, i) => (
-            <th key={i} className={`px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 ${h.right ? 'text-right' : ''}`}>{h.label ?? h}</th>
+            <th key={i} style={h.w ? { width: h.w } : undefined}
+              className={`px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 ${h.right ? 'text-right' : ''}`}>{h.label ?? h}</th>
           ))}</tr>
         </thead>
         <tbody className="divide-y divide-slate-100 bg-white">{rows}</tbody>

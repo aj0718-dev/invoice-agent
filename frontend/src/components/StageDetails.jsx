@@ -46,13 +46,15 @@ function ExtractDetails({ d }) {
         {d.meta?.attempts > 1 && <span>· {d.meta.attempts} attempts</span>}
         {d.meta?.input_tokens && <span>· {d.meta.input_tokens} in / {d.meta.output_tokens} out tokens</span>}
       </div>
-      <Table head={['Field', 'Value', 'Confidence', { label: scanned ? 'In PDF text?' : 'Found in PDF?' }, 'Read from']}
+      <Table fixed
+        head={[{ label: 'Field', w: '22%' }, { label: 'Value', w: '30%' }, { label: 'Confidence', w: '18%' },
+          { label: scanned ? 'In PDF text?' : 'Found in PDF?', w: '12%' }, { label: 'Read from', w: '18%' }]}
         rows={Object.entries(d.fields).map(([name, f]) => {
           const val = fmtField(name, f)
           return (
             <tr key={name} className={f.flags?.length ? 'bg-amber-50/40' : ''}>
-              <td className={`${td} whitespace-nowrap font-medium text-slate-700`}>{f.label}</td>
-              <td className={td}>
+              <td className={`${td} font-medium text-slate-700`}>{f.label}</td>
+              <td className={`${td} break-words`}>
                 {val ?? <span className={REQUIRED.includes(name) ? 'font-medium text-rose-600' : 'text-slate-400'}>— not on invoice</span>}
                 {f.flags?.map((fl) => <div key={fl} className="text-[11px] text-amber-700">⚠ {fl}</div>)}
               </td>
@@ -62,7 +64,7 @@ function ExtractDetails({ d }) {
                   : f.grounded === false ? <X size={15} className="text-rose-600" />
                     : <span className="text-xs text-slate-400">{f.derived ? 'calculated' : scanned && f.value != null ? 'n/a (scan)' : '—'}</span>}
               </td>
-              <td className={`${td} max-w-[220px] truncate text-xs text-slate-500`} title={f.source || ''}>{f.source || ''}</td>
+              <td className={`${td} truncate text-xs text-slate-500`} title={f.source || ''}>{f.source || ''}</td>
             </tr>
           )
         })} />
