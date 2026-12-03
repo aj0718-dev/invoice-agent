@@ -41,7 +41,7 @@ def _manifest() -> list[dict]:
 
 # ------------------------------------------------------------------ status --
 
-@app.get("/api/health")
+@app.api_route("/api/health", methods=["GET", "HEAD"])  # HEAD: uptime checkers
 def health():
     return {"ok": True, "ai": {"available": llm.available(), "provider": "Google Gemini",
                                "model": gemini_model() if llm.available() else None},
@@ -231,7 +231,7 @@ if (FRONTEND_DIST / "assets").exists():
     app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
 
 
-@app.get("/{path:path}", include_in_schema=False)
+@app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
 def spa(path: str):
     """Any non-API URL returns the React app (it does its own routing)."""
     if path.startswith("api/"):

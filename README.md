@@ -8,7 +8,7 @@ The output is **APPROVE**, **HOLD FOR REVIEW** or **REJECT**, with a plain-Engli
 
 > **Design principle: the AI reads, the rules decide.** Google Gemini extracts the invoice fields, with a confidence score for each. The approve/hold/reject decision comes from deterministic rules in [`config/rules.yaml`](config/rules.yaml), so it's consistent, explainable and auditable.
 
-**Live link:** *not deployed yet*
+**Live link:** https://invoice-agent-1-swf4.onrender.com  *(free hosting: if it's been idle, the first load takes about a minute to wake up)*
 
 ---
 
