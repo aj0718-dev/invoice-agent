@@ -42,14 +42,14 @@ This is your script for the 5-minute video and the live interview. The **quoted 
 
 Happy path + 3 edge cases + dashboard. Target times are in brackets. Speak while things run; the app is fast now, so keep your sentences short.
 
-### [0:00–0:30] Intro (on *Process an invoice*)
-> "Hi, Team Zamp! I'm Aditya Jaiswal, and I've chosen **problem statement 1: invoice processing, from PDF to decision**.
+### [0:00–0:35] Intro (on *Process an invoice*)
+> "Hi, Team Zamp! I'm Aditya Jaiswal, and I've chosen **problem statement 1: invoice processing, from PDF to decision**. The complete solution is deployed on Render, so everything you'll see is running live on that public link, with real AI calls and nothing pre-recorded.
 >
-> Accounts-payable clerks open every vendor invoice, find the purchase order, check the numbers and decide whether to pay. I built a process that does that end to end, and you can watch every step. One idea runs through it: **the AI reads, the rules decide.** Gemini reads the PDF and gives each field a confidence score. Then fixed business rules, all in one config file, decide approve, hold or reject. So the decision is consistent and explainable."
+> The job: an accounts-payable clerk opens each vendor invoice, finds the purchase order, checks the numbers and decides whether to pay. My process does that end to end and shows every step. One idea runs through it: **the AI reads, the rules decide.** Gemini reads the PDF and gives each field a confidence score; fixed rules in one config file decide approve, hold or reject. So every decision is consistent and explainable."
 
-Point at the **How it works** card (7 stages), then the two boxes **AI reads / Rules decide**.
+Make sure the browser's address bar (showing **invoice-agent-ai.onrender.com**) is visible in the recording while you say the first part. Then point at the **How it works** card (7 stages), then the two boxes **AI reads / Rules decide**.
 
-### [0:30–1:40] Happy path: sample 01
+### [0:35–1:40] Happy path: sample 01
 Click **Run** on card **01**. The page switches to the live run; watch the progress bar fill.
 > "This is a clean invoice from an approved stationery vendor. First it checks whether the PDF has real text or is a scan: it's text."
 
