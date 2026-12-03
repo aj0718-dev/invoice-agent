@@ -110,7 +110,7 @@ Text PDFs fall back to an offline pattern-matching reader (clearly labelled, low
 A review queue where HOLD decisions are resolved and the corrections feed back in, email inbox ingestion, 3-way match with goods receipts, and ERP integration. See `docs/LIMITATIONS_AND_NEXT_STEPS.md`.
 
 **Isn't sending invoices to an AI provider a privacy risk?**
-Invoices are business documents, but they do contain bank details. In production you'd use an enterprise agreement with no training on your data, or a model hosted in your own cloud, and you could mask bank details before sending. The design makes swapping providers a one-file change (`llm.py`).
+Invoices are business documents, but they do contain bank details. This demo runs on the **Gemini free tier**, where Google may use inputs to improve its products. That's fine for fake demo invoices, but it's not acceptable for real ones. In production you'd use the paid tier or Vertex AI (no training on your data) or a model hosted in your own cloud, and you could mask bank details before sending. The design makes swapping providers a one-file change (`llm.py`).
 
 **How did you test it?**
 12 sample invoices with expected decisions (`test_cases.md`), across four layouts, including two noisy rotated scans. An automated test runs all of them on a fresh database, plus a multi-step split-billing test and unit tests for the matching logic.
