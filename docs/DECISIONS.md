@@ -119,3 +119,10 @@ Format: **Decision → Options considered → What we chose → Why → Trade-of
   - a live **seconds counter** in the UI while a stage runs, so a slow AI call looks like progress, not a freeze.
 - **Why:** reliability and speed in a live demo matter more than using the SDK. If the AI still fails, text PDFs fall back to the offline reader and scanned PDFs are held. The run never crashes.
 - **Trade-off:** we maintain ~60 lines of HTTP code that the SDK would otherwise hide. The request format is documented and stable.
+
+### D21. Show the decision first, let the AI re-word the explanation afterwards
+- **What happened:** with Gemini slow on the test day, even an 80-word explanation took 30–60 s. Waiting for it would have doubled every run.
+- **Options:** drop the AI explanation; wait for it; publish the decision with the template explanation and swap in the AI wording when it arrives.
+- **Chose:** the swap. The run completes and the decision card appears as soon as the rules have decided. Then the runner asks Gemini for friendlier wording and sends it as a follow-up `explanation` event, and the card updates ("Wording by AI from the rule results"). If the AI fails, or its answer doesn't repeat the decision, the template text simply stays.
+- **Why:** it roughly halves the time to a decision, and it *shows* the design principle on screen: the decision is final before the AI says a word.
+- **Trade-off:** the explanation text can change a few seconds after the decision appears. The UI labels this clearly while it's happening.

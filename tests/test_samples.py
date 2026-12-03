@@ -78,6 +78,20 @@ def test_hold_and_reject_do_not_touch_ledger():
     assert before == after
 
 
+def test_ai_rewording_never_changes_the_decision(monkeypatch):
+    """The AI may re-word the explanation after the decision, but the decision stays exactly the same."""
+    if not llm.available():
+        pytest.skip("needs GEMINI_API_KEY")
+    monkeypatch.setenv("AI_EXPLANATION", "1")
+    rid = process("03b_near_match_8pct.pdf")
+    d = result_of(rid)["decision"]
+    assert d["decision"] == "HOLD" and d["explanation_pending"] is False
+    assert d["explanation_source"] in ("ai", "template")  # template if the AI was unavailable
+    with db.session() as c:
+        types = [r["type"] for r in db.rows(c, "SELECT type FROM run_events WHERE run_id=? ORDER BY seq", (rid,))]
+    assert types.index("run_completed") < types.index("explanation")  # decision first, wording second
+
+
 def test_not_a_pdf_is_held_not_crashed():
     rid = runner.start_run(b"hello, this is not a pdf", "notes.txt", wait=True)
     d = result_of(rid)["decision"]

@@ -20,7 +20,7 @@ from pathlib import Path
 
 from .. import db
 from ..config import UPLOAD_DIR, rules
-from . import decision, duplicates, extract, ingest, po_match, validate, vendor
+from . import decision, duplicates, extract, ingest, llm, po_match, validate, vendor
 from .base import FAIL, RunContext, RuleResult, StageOutput
 
 log = logging.getLogger("pipeline")
@@ -60,6 +60,27 @@ def start_run(file_bytes: bytes, file_name: str, sample_id: str | None = None, w
     else:
         _pool.submit(execute, run_id, path, safe_name, file_bytes)
     return run_id
+
+
+def _reword_explanation(run_id: str, ctx: RunContext, result: dict) -> dict:
+    """AFTER the decision is published: ask the AI for friendlier wording of the explanation.
+    The decision itself is already final and saved; this only replaces the explanation text."""
+    text, err = None, None
+    try:
+        text = llm.write_explanation(ctx.explanation_facts)
+        if not text:
+            err = "the AI's answer didn't repeat the decision, so it was discarded"
+    except Exception as e:  # service busy, timeout... the template explanation stays
+        err = f"{e.__class__.__name__}"
+    d = result["decision"]
+    d["explanation_pending"] = False
+    if text:
+        d["explanation"], d["explanation_source"] = text, "ai"
+    with db.write_session() as conn:
+        conn.execute("UPDATE runs SET result_json=? WHERE run_id=?", (json.dumps(result, default=str), run_id))
+    db.add_event(run_id, "explanation", "decision",
+                 {"explanation": d["explanation"], "source": d["explanation_source"], "error": err})
+    return result
 
 
 def execute(run_id: str, path: Path, file_name: str, file_bytes: bytes) -> dict:
@@ -109,6 +130,8 @@ def execute(run_id: str, path: Path, file_name: str, file_bytes: bytes) -> dict:
                  ctx.val("total"), ctx.val("currency") or "INR",
                  d.get("decision"), d.get("headline"), total_ms, json.dumps(result, default=str), run_id))
         db.add_event(run_id, "run_completed", None, {"decision": d, "processing_ms": total_ms})
+        if d.get("explanation_pending"):
+            result = _reword_explanation(run_id, ctx, result)
         return result
     except Exception as e:  # something outside a stage went wrong
         log.exception("run %s crashed", run_id)

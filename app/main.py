@@ -155,10 +155,14 @@ async def run_events(run_id: str, request: Request):
                                     "WHERE run_id=? AND seq>? ORDER BY seq", (run_id, last))
             for e in events:
                 last = e["seq"]
+                payload = json.loads(e["payload_json"] or "{}")
                 yield {"id": str(e["seq"]), "event": "message",
                        "data": json.dumps({"seq": e["seq"], "ts": e["ts"], "type": e["type"], "stage": e["stage"],
-                                           "payload": json.loads(e["payload_json"] or "{}")})}
-                if e["type"] in ("run_completed", "run_failed"):
+                                           "payload": payload})}
+                # Stop after the run ends, unless the AI's reworded explanation is still on its way.
+                waiting_for_wording = (e["type"] == "run_completed"
+                                       and payload.get("decision", {}).get("explanation_pending"))
+                if e["type"] in ("run_failed", "explanation") or (e["type"] == "run_completed" and not waiting_for_wording):
                     yield {"event": "end", "data": "{}"}
                     return
             await asyncio.sleep(0.2)

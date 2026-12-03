@@ -70,3 +70,28 @@ A running diary of what was built, why, and how it was checked. Newest entries a
 - Docs: `README.md`, `test_cases.md`, `docs/HOW_IT_WORKS.md`, `docs/DEMO_SCRIPT.md`, `docs/LIMITATIONS_AND_NEXT_STEPS.md`, and new entries in DECISIONS (D9–D19) and ASSUMPTIONS (A13–A19).
 
 **Waiting on:** the Gemini API key, to (1) confirm the exact model name, (2) verify AI extraction on all text samples and vision on the two scans, and (3) check the AI-written explanations. Then deployment (needs an account, so I'll ask first).
+
+---
+
+## Session 2 · 2026-12-03 · Connecting Gemini, testing with the real AI, deployment prep
+
+**What I did**
+1. Saved the Gemini key in `.env` (git-ignored) and set the model to **`gemini-3.5-flash-lite`** as requested. Confirmed with Google's API that the key works and the model exists.
+2. **Found and fixed an SDK problem.** Google's Python SDK took ~23 s just to import and calls hung for minutes, while the same request sent directly to Gemini's REST API answered in under a second. I rewrote `app/pipeline/llm.py` to call the REST API with `httpx`. It streams the answer, retries a dropped or "busy" call once, then falls back to `gemini-3.1-flash-lite` (DECISIONS D20).
+3. **Measured speed.** Every model took ~30 s per extraction that day (Google reported "high demand" for `gemini-3.5-flash`). I tested whether thinking, the JSON schema or JSON mode were the cause; none were. It's the service's response time. Mitigations:
+   - a leaner answer format (no "source text" for amounts),
+   - a live seconds counter in the UI,
+   - showing the decision **before** the AI re-words the explanation, which roughly halves the wait (D21).
+4. **Ran the whole test suite with the real AI.** 23 of 25 passed. Both failures were the same real issue: on invoices that only show the "₹" sign, Gemini returned the currency as "₹" instead of "INR", so the currency rule held them. Also found:
+   - Gemini sometimes *calculated* a total-tax figure that isn't printed. The grounding check caught it, as designed. It's now labelled "calculated" when it exactly equals the printed CGST + SGST.
+   - "Prices include GST? = No (0%)" was creating a needless low-confidence note.
+
+   All fixed, with regression tests (`tests/test_rules.py`).
+5. **Re-ran in the real UI with Gemini:** the happy path is approved with 0 notes in ~37 s of processing. Both scanned invoices were read correctly by Gemini vision (05a: PO inferred and approved; 05b: held, two candidate POs).
+6. **Deployment prep for Hugging Face Spaces** (the project owner's choice): the Dockerfile runs as user 1000 on port 7860, README has the Spaces header, and `scripts/deploy_hf.py` uploads only committed files and stores the Gemini key as a Space secret.
+
+**Files changed:** `app/pipeline/llm.py`, `extract.py`, `decision.py`, `runner.py`, `base.py`, `app/main.py`, `config/rules.yaml`, `frontend/src/pages/RunView.jsx`, `StageDetails.jsx`, `Dockerfile`, `README.md`, `requirements.txt` (removed `google-genai`), `scripts/deploy_hf.py`, tests, docs.
+
+**Tests:** offline 25 passed / 3 skipped (AI-only); with Gemini all 12 samples correct after the currency fix.
+
+**Waiting on:** a Hugging Face access token (write) and the Space name, to deploy.

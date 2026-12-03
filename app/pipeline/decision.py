@@ -14,6 +14,8 @@ later duplicate checks will see it.
 """
 from __future__ import annotations
 
+import os
+
 from .. import db
 from ..config import rules
 from ..normalize import format_inr, invoice_number_key
@@ -113,11 +115,14 @@ def run(ctx: RunContext) -> StageOutput:
         actions = ["Schedule payment per the vendor's payment terms."] + \
                   [f"Note for the file: {_note_phrase(n)}." for n in notes if n.outcome == "warn"]
 
+    # The decision is final here. The explanation starts as the (always-correct) template; if the AI is
+    # available, the runner asks it for friendlier wording AFTER the decision is shown (see runner.py).
     template = _template(decision, ctx, blocking, notes)
     explanation, source = template, "template"
-    if rules()["ai"].get("ai_explanation") and llm.available():
-        ctx.log("Asking the AI to phrase the explanation (the decision is already fixed)…")
-        facts = {
+    ai_wording = (os.environ.get("AI_EXPLANATION", "1") != "0" and rules()["ai"].get("ai_explanation")
+                  and llm.available())
+    if ai_wording:
+        ctx.explanation_facts = {
             "decision": decision,
             "invoice": {"number": ctx.val("invoice_number"), "vendor": ctx.vendor["legal_name"] if ctx.vendor
                         else ctx.val("vendor_name"), "total_inr": ctx.val("total"),
@@ -127,14 +132,6 @@ def run(ctx: RunContext) -> StageOutput:
             "notes": [{"rule": r.title, "detail": r.detail} for r in notes],
             "next_actions": actions,
         }
-        try:
-            ai_text = llm.write_explanation(facts, log=ctx.log)
-            if ai_text:
-                explanation, source = ai_text, "ai"
-            else:
-                ctx.log("AI explanation didn't echo the decision; using the template instead")
-        except Exception as e:
-            ctx.log(f"AI explanation failed ({e.__class__.__name__}); using the template")
 
     posted = None
     if decision == "APPROVE" and ctx.vendor:
@@ -160,6 +157,7 @@ def run(ctx: RunContext) -> StageOutput:
     ctx.decision = {
         "decision": decision, "label": LABEL[decision], "headline": headline,
         "explanation": explanation, "explanation_source": source, "template_explanation": template,
+        "explanation_pending": bool(ai_wording),
         "next_actions": actions, "counts": counts,
         "blocking": [r.to_dict() for r in blocking], "notes": [r.to_dict() for r in notes],
         "posted_to_ledger": decision == "APPROVE" and bool(ctx.vendor), "po_after": posted,

@@ -98,6 +98,7 @@ class RunContext:
     po: dict | None = None                           # matched PO row (+ balance info)
     all_rules: list[RuleResult] = field(default_factory=list)
     decision: dict = field(default_factory=dict)
+    explanation_facts: dict | None = None            # set by decision.py when the AI should reword the explanation
     emit: Any = None                                 # callback for progress messages
 
     # convenience accessors for extracted values

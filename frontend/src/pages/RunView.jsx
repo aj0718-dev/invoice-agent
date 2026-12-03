@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft, Bot, ChevronDown, CircleCheck, CircleX, CirclePause, ClipboardList, Clock, ExternalLink, FileText,
-  Gavel, ScanLine,
+  Gavel, LoaderCircle, ScanLine,
 } from 'lucide-react'
 import { api, inr, ms, when } from '../api'
 import { Chip, DECISION_STYLE, RuleRow, Spinner, StatusIcon } from '../components/ui'
@@ -29,6 +29,8 @@ function reducer(state, ev) {
     case 'log': if (st) st.logs = [...st.logs, p.message]; break
     case 'stage_completed': if (st) Object.assign(st, { status: p.status, summary: p.summary, details: p.details, rules: p.rules, duration: p.duration_ms }); break
     case 'run_completed': return { ...state, stages, decision: p.decision, processingMs: p.processing_ms, done: true }
+    case 'explanation': return state.decision ? { ...state, decision: { ...state.decision, explanation: p.explanation,
+      explanation_source: p.source, explanation_pending: false, explanation_error: p.error } } : state
     case 'run_failed': return { ...state, stages, error: p.error, done: true }
     default: break
   }
@@ -49,10 +51,12 @@ function DecisionCard({ d, processingMs }) {
         </div>
         <div className="space-y-3 bg-white px-6 py-5">
           <h2 className={`text-lg font-semibold ${s.text}`}>{d.headline}</h2>
-          <p className="text-sm leading-relaxed text-slate-700">{d.explanation}</p>
-          <p className="flex items-center gap-1.5 text-[11px] text-slate-400">
+          <p key={d.explanation_source} className="fade-in text-sm leading-relaxed text-slate-700">{d.explanation}</p>
+          <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
             <Gavel size={12} /> Decided by the {d.decided_by}.
-            {d.explanation_source === 'ai' ? <><Bot size={12} className="ml-1" /> Wording by AI from the rule results.</> : ' Explanation from template.'}
+            {d.explanation_pending ? <span className="inline-flex items-center gap-1 text-indigo-500"><LoaderCircle size={12} className="animate-spin" />Gemini is rewording this explanation (the decision won't change)…</span>
+              : d.explanation_source === 'ai' ? <><Bot size={12} className="ml-1" /> Wording by AI from the rule results.</>
+                : <> Explanation from template{d.explanation_error ? ' (AI wording unavailable)' : ''}.</>}
           </p>
           {d.blocking?.length > 0 && (
             <div>
